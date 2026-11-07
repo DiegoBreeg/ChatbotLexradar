@@ -33,8 +33,11 @@ export class JsonStore {
   }
 
   update(mutator) {
-    const result = mutator(this.state);
-    this.save();
-    return result;
+    const previous = structuredClone(this.state);
+    try {
+      const result = mutator(this.state);
+      this.save();
+      return result;
+    } catch (error) { this.state = previous; throw error; }
   }
 }

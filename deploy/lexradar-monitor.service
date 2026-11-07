@@ -1,0 +1,8 @@
+[Unit]
+Description=Verificacao de disponibilidade, armazenamento e backups do LexRadar
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/lexradar-bot/app/deploy/monitor-vps.sh
+TimeoutStartSec=60

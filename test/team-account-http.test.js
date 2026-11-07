@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createHandler } from '../src/app.js';
+import { TeamAccessService } from '../src/services/team-access-service.js';
+
+test('account endpoint authenticates individuals, ignores target IDs, and revokes the previous token', async t => {
+  const store = { state: {}, update(fn) { fn(this.state); } };
+  const team = new TeamAccessService({ store });
+  const credentials = { username: 'alexia', password: 'synthetic-password-2026' };
+  const account = await team.createUser(credentials, { role: 'root' });
+  const other = await team.createUser({ ...credentials, username: 'edmilson', role: 'admin' }, { role: 'root' });
+  const server = http.createServer(createHandler({ service: {}, team, config: { adminToken: 'root-secret', bridgeToken: 'bridge-secret' } }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (path, method, body, token = '', extra = {}) => fetch(base + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, ...extra }, body: JSON.stringify(body) });
+  const body = { username: 'alexia.new', currentPassword: credentials.password, newPassword: 'replacement-password-2026', id: other.id, role: 'root' };
+  assert.equal((await request('/api/team/account', 'PUT', body)).status, 401);
+  assert.equal((await request('/api/team/account', 'PUT', body, 'root-secret')).status, 403);
+  assert.equal((await request('/api/team/account', 'PUT', body, 'root-secret', { 'x-connector-public': '1' })).status, 401);
+  const login = await request('/api/team/login', 'POST', credentials);
+  const { token } = await login.json();
+  const changed = await request('/api/team/account', 'PUT', body, token, { 'x-connector-public': '1', 'x-connector-client-ip': '192.0.2.1' });
+  assert.equal(changed.status, 200);
+  const result = await changed.json();
+  assert.equal(result.principal.id, account.id);
+  assert.equal(result.principal.role, 'operator');
+  assert.equal(result.reauthenticate, true);
+  assert.equal(team.listUsers({ role: 'root' }).find(user => user.id === other.id).username, 'edmilson');
+  assert.equal((await request('/api/team/account', 'PUT', body, token)).status, 401);
+  assert.equal((await request('/api/team/login', 'POST', credentials)).status, 401);
+  const fresh = await request('/api/team/login', 'POST', { username: 'alexia.new', password: 'replacement-password-2026' });
+  assert.equal(fresh.status, 200);
+});

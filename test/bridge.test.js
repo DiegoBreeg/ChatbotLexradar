@@ -24,6 +24,8 @@ test('ponte exige loopback por padrao e HTTPS quando remoto foi autorizado', () 
   assert.throws(() => assertSafeDestination('http://vps.example:3100'), /tunel local/);
   assert.throws(() => assertSafeDestination('http://vps.example:3100', true), /HTTPS/);
   assert.equal(assertSafeDestination('https://bot.example', true).protocol, 'https:');
+  assert.throws(() => assertSafeDestination('ftp://localhost', true), /HTTPS/);
+  for (const origin of ['https://user:secret@bot.example', 'https://bot.example/path', 'https://bot.example/?token=x', 'https://bot.example/#x']) assert.throws(() => assertSafeDestination(origin, true), /origem/);
 });
 
 test('dry-run valida e conta sem exigir token nem fazer requisicao', async (t) => {
@@ -45,6 +47,7 @@ test('sincronizacao envia DTO minimo pelo endpoint local autenticado', async (t)
   } });
   assert.equal(request.url, 'http://127.0.0.1:3100/api/v1/leads/import');
   assert.equal(request.options.headers.authorization, 'Bearer segredo-local');
+  assert.equal(request.options.redirect, 'error');
   const payload = JSON.parse(request.options.body);
   assert.equal(payload.leads[0].sourceId, 'abc');
   assert.equal('cpf' in payload.leads[0], false);

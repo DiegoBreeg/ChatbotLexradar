@@ -10,7 +10,7 @@ export class EvolutionClient {
 
   configured() { return Boolean(this.baseUrl && this.apiKey); }
 
-  async request(method, route, body) {
+  async request(method, route, body, maxResponseBytes = 1024 * 1024) {
     if (!this.configured()) throw Object.assign(new Error('Evolution API nao configurada.'), { permanent: true });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -21,7 +21,15 @@ export class EvolutionClient {
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal
       });
-      const text = await response.text();
+      const declared = Number(response.headers.get('content-length'));
+      if (declared > maxResponseBytes) { await response.body?.cancel(); throw new Error('Resposta do provedor excede o limite.'); }
+      const chunks = []; let received = 0;
+      if (response.body) for await (const chunk of response.body) {
+        received += chunk.length;
+        if (received > maxResponseBytes) throw new Error('Resposta do provedor excede o limite.');
+        chunks.push(chunk);
+      }
+      const text = Buffer.concat(chunks).toString('utf8');
       let data;
       try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text.slice(0, 500) }; }
       if (!response.ok) {
@@ -54,7 +62,20 @@ export class EvolutionClient {
     return this.request('POST', '/instance/create', payload);
   }
   connect(name) { return this.request('GET', `/instance/connect/${encodeURIComponent(name)}`); }
+  logout(name) { return this.request('DELETE', `/instance/logout/${encodeURIComponent(name)}`); }
+  deleteInstance(name) { return this.request('DELETE', `/instance/delete/${encodeURIComponent(name)}`); }
   connectionState(name) { return this.request('GET', `/instance/connectionState/${encodeURIComponent(name)}`); }
   fetchInstances() { return this.request('GET', '/instance/fetchInstances'); }
   sendText(name, number, text) { return this.request('POST', `/message/sendText/${encodeURIComponent(name)}`, { number, text }); }
+  sendAudio(name, number, base64, mimeType) {
+    return this.request('POST', `/message/sendWhatsAppAudio/${encodeURIComponent(name)}`, { number, audio: `data:${mimeType};base64,${base64}`, encoding: true });
+  }
+  sendMedia(name, number, attachment, caption = '') {
+    return this.request('POST', `/message/sendMedia/${encodeURIComponent(name)}`, {
+      number, mediatype: attachment.mimeType.startsWith('image/') ? 'image' : 'document',
+      mimetype: attachment.mimeType, fileName: attachment.fileName,
+      media: attachment.base64, caption,
+    });
+  }
+  getAudio(name, key) { return this.request('POST', `/chat/getBase64FromMediaMessage/${encodeURIComponent(name)}`, { message: { key }, convertToMp4: false }, 15 * 1024 * 1024); }
 }

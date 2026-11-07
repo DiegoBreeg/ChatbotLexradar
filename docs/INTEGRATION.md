@@ -4,9 +4,22 @@
 
 O LexRadar permanece desktop/local. A ponte faz conexao de saida para a VPS e nunca altera `lexradar-data.json`. A leitura usa uma copia em memoria e valida a estrutura antes de extrair dados.
 
-Na homologacao, `BOT_REMOTE_URL` aponta exclusivamente para `http://127.0.0.1:3100`. Esse endereco e encaminhado por SSH para `127.0.0.1:3100` da VPS; a API do bot nao precisa de porta publica. A ponte rejeita destinos remotos HTTP por padrao. `BRIDGE_ALLOW_REMOTE=true` existe apenas para uma futura publicacao deliberada com HTTPS.
+O conector Windows simplificado usa origem HTTPS configurada no pacote e
+ativacao por codigo de uso unico. Ele recebe credenciais exclusivas para painel
+e importacao, protegidas pelo DPAPI da conta Windows. Consulte
+[CLIENT-CONNECTOR.md](CLIENT-CONNECTOR.md) para instalar e
+[CONNECTOR-ACTIVATION.md](CONNECTOR-ACTIVATION.md) para preparar a VPS.
 
-## Instalacao local da ponte (Windows)
+Nesse modo, `BOT_REMOTE_URL` aponta para a origem HTTPS e
+`BRIDGE_ALLOW_REMOTE=true` permite a conexao remota segura. Destinos remotos
+HTTP continuam rejeitados. O gateway HTTPS publica o painel, importacao e
+ativacao; a Evolution API e o webhook permanecem privados.
+
+No modo legado por SSH, `BOT_REMOTE_URL=http://127.0.0.1:3100` usa encaminhamento
+para a porta local da VPS e `BRIDGE_ALLOW_REMOTE=false`. As instrucoes abaixo
+descrevem esse modo para operadores, sem substituir a instalacao simplificada.
+
+## Instalacao legada da ponte por SSH (Windows)
 
 1. Abra o LexRadar ao menos uma vez. A ponte le o marcador `%APPDATA%\lexradar\data-root-location.json` e encontra automaticamente o JSON ativo, mesmo que esteja em outra unidade. Use `LEXRADAR_STATE_PATH` apenas se desejar substituir deliberadamente essa deteccao.
 2. Coloque em `BOT_BRIDGE_TOKEN` o mesmo segredo existente na VPS. O segredo fica apenas no `.env`, que e ignorado pelo Git.
@@ -33,7 +46,7 @@ npm run bridge:check
 
 O supervisor usa `StrictHostKeyChecking=yes`, falha se o encaminhamento nao puder ser criado, envia keepalive e reabre o tunel/bridge apos uma queda. Logs locais sao gravados em `logs/`, sem registrar o token.
 
-## Instalacao em outro computador
+## Instalacao legada em outro computador
 
 O bot nao depende do caminho do executavel. Em cada computador do cliente:
 
@@ -56,10 +69,12 @@ Antes disso, conecte manualmente uma vez por SSH e confira a chave de host apres
 
 ## Controles de volume e leitura
 
-- `BRIDGE_MAX_STATE_BYTES` limita o JSON local (padrao: 50 MiB).
-- `BRIDGE_MAX_LEADS` interrompe a sincronizacao se o lote elegivel for inesperadamente grande (padrao: 10.000).
+- `BRIDGE_MAX_STATE_BYTES` limita a leitura do JSON local (padrão: 250 MiB).
+- `BRIDGE_BATCH_MAX_LEADS` limita cada requisição a no máximo 10.000 registros. `BRIDGE_MAX_LEADS` permanece como preferência legada por lote, sem limitar o total da base.
+- `BRIDGE_BATCH_MAX_BYTES` limita o JSON serializado de cada requisição a menos de cinco MiB. Os lotes são enviados e confirmados em sequência.
+- Após falha parcial, uma nova sincronização percorre a base novamente com IDs estáveis; registros já recebidos são atualizados, sem duplicação. Alterações em registros anteriores não dependem de um cursor que os ignore.
 - `--dry-run` le, valida e conta, mas nao exige token nem chama a VPS.
-- A ponte nao altera o arquivo, nao envia CPF/placa/AIT e limita o tamanho dos campos textuais no DTO.
+- A ponte não altera o arquivo, não envia CPF nem o conteúdo bruto completo, e limita os campos do DTO. A beta.5 já transmite placa e datas disponíveis; a beta.6 preparada acrescenta AIT e sincronização em lotes. Publicar a VPS não altera o código instalado no computador que lê a base.
 
 ## Elegibilidade tecnica
 
@@ -67,9 +82,9 @@ Um registro pode ser importado quando possui `id`, ao menos um telefone brasilei
 
 ## DTO versionado
 
-`schemaVersion`, `sourceId`, `sourceBatchId`, `type`, `name`, `phones`, `classification`, `infractionCode`, `infractionDescription`, `processNumber`, `sourceFile`, `sourceUpdatedAt` e `dataMode`.
+`schemaVersion`, `sourceId`, `sourceBatchId`, `type`, `name`, `phones`, `classification`, `infractionCode`, `infractionDescription`, `processNumber`, `sourceFile`, `sourceUpdatedAt`, `dataMode`, `plate`, `noticeNumber` (AIT), `infractionDate`, `infractionTime`, `publicationDate`, `processType` e `deadline`, conforme disponibilidade na origem.
 
-Dados como CPF, placa, AIT e conteudo original nao atravessam a ponte. A chave idempotente e `lexradar:<sourceId>`; atualizacoes do mesmo registro nao criam outro lead.
+CPF e conteúdo bruto original não atravessam a ponte. A chave idempotente é `lexradar:<sourceId>`; atualizações do mesmo registro não criam outro lead. A disponibilidade de uma variável depende do dado na origem: não se deduz valor de multa, prazo ou Diário Oficial por suposição.
 
 ## Envio
 
@@ -81,7 +96,7 @@ A chave de idempotencia de um job combina campanha, lead e telefone. O worker ex
 - instancia conectada e habilitada;
 - horario permitido, limite diario e delay respeitados.
 
-Falhas transitorias usam backoff limitado. Falhas definitivas vao para `failed`, sem troca automatica de numero depois de uma resposta ambigua da API.
+Uma tentativa é persistida antes da chamada externa. Falhas definitivas ficam como `failed`; falhas ambíguas ficam como `unknown`, sem repetição automática nem troca de número para tentar a mesma mensagem. A cota reservada é preservada quando o resultado pode ter sido um envio.
 
 O painel cria campanhas inicialmente em rascunho. Antes da ativacao, a API gera uma previa sem criar job nem chamar a Evolution. Na ativacao, a mensagem renderizada e salva no job como uma fotografia da revisao realizada. A janela padrao do painel e de segunda a sexta, das 09:00 as 18:00, no fuso `America/Sao_Paulo`.
 
@@ -89,12 +104,12 @@ Mensagens recebidas pela Evolution sao verificadas para pedidos objetivos de des
 
 ## Variaveis de mensagem
 
-Disponiveis: `{{nome}}`, `{{primeiro_nome}}`, `{{nome_atendente}}`, `{{classificacao}}`, `{{codigo_infracao}}`, `{{descricao_infracao}}`, `{{numero_processo}}` e `{{arquivo_origem}}`. Variaveis ausentes viram texto vazio. Variaveis desconhecidas bloqueiam a campanha.
+O catálogo disponível no painel e em `/api/models/variables` é a referência de variáveis e aliases. Inclui nome, primeiro nome, atendente, empresa, classificação, código/descrição da infração, processo, origem, placa, AIT, valor, datas e prazo. Um modelo completo com dado obrigatório ausente é bloqueado na prévia/preparação com indicação do campo. Variáveis desconhecidas também são rejeitadas; nenhum valor é inventado para completar a mensagem.
 
-O perfil `infraction_first_contact` possui abertura obrigatoria e protegida:
+O perfil legado `infraction_first_contact` possui abertura protegida:
 
 ```text
 Olá {{primeiro_nome}}, meu nome é {{nome_atendente}}. Identificamos através do Diário Oficial a multa {{descricao_infracao}}.
 ```
 
-O nome do atendente e configurado na campanha. A continuacao pode variar por tipo de edital, mas nao substitui a abertura. Leads sem descricao da infracao nao entram na fila desse perfil.
+O nome do atendente é configurado na campanha. Nesse perfil legado, a continuação não substitui a abertura e leads sem descrição não entram na fila. Modelos completos salvos pelo painel permitem editar a mensagem inteira; a campanha mantém uma cópia do texto e da versão escolhidos quando criada.

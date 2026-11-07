@@ -1,5 +1,6 @@
 node_modules/
 .env
+data/
 data/*.json
 data/*.tmp
 data/*.lock
@@ -9,3 +10,14 @@ coverage/
 .secrets/
 deploy/.env
 artifacts/
+
+# Arquivos privados e pacotes gerados
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pem
+*.key
+*.pfx
+*.p12
+*.zip
+*.tar.gz

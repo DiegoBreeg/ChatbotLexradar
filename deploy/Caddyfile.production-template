@@ -1,0 +1,118 @@
+{
+    admin off
+    servers {
+        trusted_proxies static 179.236.244.195/32
+        trusted_proxies_strict
+        client_ip_headers X-Forwarded-For
+    }
+}
+
+{$BOT_PUBLIC_DOMAIN} {
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Cache-Control "no-store"
+        X-Frame-Options DENY
+    }
+
+    @installer6 {
+        method GET HEAD
+        path /downloads/LexRadar-Bot-Connector-1.0.0-beta.6.zip
+    }
+    handle @installer6 {
+        header Content-Disposition "attachment; filename=LexRadar-Bot-Connector-1.0.0-beta.6.zip"
+        uri strip_prefix /downloads
+        root * /srv/downloads
+        file_server
+    }
+
+    @installer5 {
+        method GET HEAD
+        path /downloads/LexRadar-Bot-Connector-1.0.0-beta.5.zip
+    }
+    handle @installer5 {
+        header Content-Disposition "attachment; filename=LexRadar-Bot-Connector-1.0.0-beta.5.zip"
+        uri strip_prefix /downloads
+        root * /srv/downloads
+        file_server
+    }
+
+    @installer3 {
+        method GET HEAD
+        path /downloads/LexRadar-Bot-Connector-1.0.0-beta.3.zip
+    }
+    handle @installer3 {
+        header Content-Disposition "attachment; filename=LexRadar-Bot-Connector-1.0.0-beta.3.zip"
+        uri strip_prefix /downloads
+        root * /srv/downloads
+        file_server
+    }
+
+    @installer {
+        method GET HEAD
+        path /downloads/LexRadar-Bot-Connector-1.0.0-beta.2.zip
+    }
+    handle @installer {
+        header Content-Disposition "attachment; filename=LexRadar-Bot-Connector-1.0.0-beta.2.zip"
+        uri strip_prefix /downloads
+        root * /srv/downloads
+        file_server
+    }
+
+    @checksums {
+        method GET HEAD
+        path /downloads/SHA256SUMS
+    }
+    handle @checksums {
+        header Content-Type "text/plain; charset=utf-8"
+        uri strip_prefix /downloads
+        root * /srv/downloads
+        file_server
+    }
+
+    @activate {
+        method POST
+        path /connector/activate
+    }
+    handle @activate {
+        request_body {
+            max_size 8KB
+        }
+        reverse_proxy bot:3100 {
+            header_up X-Connector-Public 1
+            header_up X-Connector-Client-IP {client_ip}
+            header_up -Authorization
+            header_up -Cookie
+        }
+    }
+
+    @panel {
+        method GET
+        path / /health
+    }
+    handle @panel {
+        reverse_proxy bot:3100 {
+            header_up X-Connector-Public 1
+            header_up X-Connector-Client-IP {client_ip}
+        }
+    }
+
+    # Provisioning and revocation stay on the administrative SSH tunnel.
+    @administration path /api/connector/*
+    handle @administration {
+        respond "Not found" 404
+    }
+
+    @api path /api/*
+    handle @api {
+        reverse_proxy bot:3100 {
+            header_up X-Connector-Public 1
+            header_up X-Connector-Client-IP {client_ip}
+        }
+    }
+
+    # In particular, do not publish /webhooks/evolution or Evolution Manager.
+    handle {
+        respond "Not found" 404
+    }
+}

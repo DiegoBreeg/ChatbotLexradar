@@ -1,0 +1,36 @@
+# OLD VPS transition gateway. Use this file on its own, not merged with the bot
+# stack: its gateway has no dependency on an old bot/Evolution service.
+# Validate and inspect the exact existing named volumes before starting it.
+# Do not remove orphan services/volumes: the preserved original stack is the
+# rollback source, and the administrator stops its bot/Evolution at cutover.
+name: lexradar-whatsapp
+
+services:
+  gateway:
+    image: caddy:2.11.7-alpine
+    restart: unless-stopped
+    environment:
+      BOT_PUBLIC_DOMAIN: ${BOT_PUBLIC_DOMAIN:?Set the OLD public hostname}
+      BOT_TRANSITION_UPSTREAM_DOMAIN: ${BOT_TRANSITION_UPSTREAM_DOMAIN:?Set the NEW public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.transition-template:/etc/caddy/Caddyfile:ro
+      - gateway_data:/data
+      - gateway_config:/config
+    networks: [transition]
+
+networks:
+  transition:
+    driver: bridge
+
+volumes:
+  # External declarations deliberately fail if the original TLS storage is
+  # absent instead of silently creating empty certificate/account volumes.
+  gateway_data:
+    external: true
+    name: lexradar-whatsapp_gateway_data
+  gateway_config:
+    external: true
+    name: lexradar-whatsapp_gateway_config

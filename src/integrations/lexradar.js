@@ -67,13 +67,15 @@ export function readLexRadarState(file, { maxBytes = 50 * 1024 * 1024, discovery
   return parsed;
 }
 
-export function extractEligibleLeads(state, { maxLeads = 10000 } = {}) {
+export function* iterateEligibleLeads(state) {
   const defaultMode = state.settings?.mode || 'demo';
-  const leads = state.records.flatMap((record) => {
+  for (const record of state.records) {
+    if (!record || typeof record !== 'object') continue;
     const dataMode = record.dataMode || defaultMode;
-    const phones = uniquePhones(record.phones || []);
-    if (!record.id || dataMode !== 'live' || !COMPLETED.has(canonical(record.status)) || !phones.length) return [];
-    return [{
+    if (!record.id || dataMode !== 'live' || !COMPLETED.has(canonical(record.status))) continue;
+    const phones = uniquePhones(Array.isArray(record.phones) ? record.phones : []);
+    if (!phones.length) continue;
+    yield {
       schemaVersion: 1,
       sourceId: clean(record.id, 200),
       sourceBatchId: clean(record.batchId, 200),
@@ -81,14 +83,28 @@ export function extractEligibleLeads(state, { maxLeads = 10000 } = {}) {
       name: clean(record.name, 300),
       phones,
       classification: clean(record.classification),
+      plate: clean(record.plate, 30),
+      noticeNumber: clean(record.ait, 100),
+      infractionDate: clean(record.infractionDate, 50),
+      infractionTime: clean(record.infractionTime, 30),
+      publicationDate: clean(record.publicationDate, 50),
+      processType: clean(record.processType, 300),
+      deadline: clean(record.deadline, 100),
       infractionCode: clean(record.infractionCode, 100),
-      infractionDescription: clean(record.infractionDescription, 2000),
+      infractionDescription: clean(record.infractionDescription, 2000) || clean(record.classificationRule?.description, 2000),
       processNumber: clean(record.processNumber, 200),
       sourceFile: clean(record.sourceFile, 500),
       sourceUpdatedAt: clean(record.updatedAt || record.queryCompletedAt, 100),
       dataMode
-    }];
-  });
-  if (leads.length > maxLeads) throw new Error(`A ponte encontrou ${leads.length} leads; limite configurado: ${maxLeads}.`);
+    };
+  }
+}
+
+export function extractEligibleLeads(state, { maxLeads = Infinity } = {}) {
+  const leads = [];
+  for (const lead of iterateEligibleLeads(state)) {
+    if (leads.length >= maxLeads) throw new Error(`A ponte encontrou mais leads que o limite configurado: ${maxLeads}.`);
+    leads.push(lead);
+  }
   return leads;
 }

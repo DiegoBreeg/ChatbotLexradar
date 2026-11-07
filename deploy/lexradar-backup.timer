@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup diario do LexRadar Bot as 03h de Brasilia
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+Unit=lexradar-backup.service
+
+[Install]
+WantedBy=timers.target

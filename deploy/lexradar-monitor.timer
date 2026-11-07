@@ -1,0 +1,10 @@
+[Unit]
+Description=Verificacao do LexRadar a cada cinco minutos
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Unit=lexradar-monitor.service
+
+[Install]
+WantedBy=timers.target

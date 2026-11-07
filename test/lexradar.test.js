@@ -42,7 +42,7 @@ test('extrai somente resultado live finalizado com telefone', () => {
   assert.equal(leads.length, 1);
   assert.equal(leads[0].sourceId, 'ok');
   assert.equal('cpf' in leads[0], false);
-  assert.equal('plate' in leads[0], false);
+  assert.equal(leads[0].plate, 'ABC1D23');
 });
 
 test('aceita status concluido com acento e limita o tamanho de campos', () => {
@@ -53,9 +53,30 @@ test('aceita status concluido com acento e limita o tamanho de campos', () => {
   assert.equal(leads[0].infractionDescription.length, 2000);
 });
 
+test('le a descricao da regra do LexRadar sem substituir descricao explicita', () => {
+  const records = [
+    { id: 'rule', infractionDescription: ' ', classificationRule: { description: 'Descricao da regra' } },
+    { id: 'explicit', infractionDescription: 'Descricao original', classificationRule: { description: 'Outra descricao' } },
+    { id: 'missing' }
+  ].map(record => ({ ...record, status: 'Finalizado', phones: ['11999991234'] }));
+  const leads = extractEligibleLeads({ settings: { mode: 'live' }, records });
+  assert.deepEqual(leads.map(lead => lead.infractionDescription), ['Descricao da regra', 'Descricao original', '']);
+});
+
 test('bloqueia lote acima do limite configurado', () => {
   const records = [1, 2].map((id) => ({ id: String(id), status: 'Finalizado', phones: ['11999991234'] }));
   assert.throws(() => extractEligibleLeads({ settings: { mode: 'live' }, records }, { maxLeads: 1 }), /limite configurado/);
+});
+
+test('sincroniza os campos de mensagens sem enviar documentos pessoais ou dados brutos', () => {
+  const record = { id: 'variables', status: 'Finalizado', phones: ['11999991234'],
+    plate: 'ABC1D23', infractionDate: '01/10/2026', infractionTime: '10:30',
+    publicationDate: '02/10/2026', processType: 'Processo administrativo', deadline: '20/10/2026',
+    cpf: 'private', originalData: { private: true } };
+  const [lead] = extractEligibleLeads({ settings: { mode: 'live' }, records: [record] });
+  for (const field of ['plate', 'infractionDate', 'infractionTime', 'publicationDate', 'processType', 'deadline']) assert.equal(lead[field], record[field]);
+  assert.equal('cpf' in lead, false);
+  assert.equal('originalData' in lead, false);
 });
 
 test('leitura rejeita JSON incompleto e arquivo acima do limite', (t) => {

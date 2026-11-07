@@ -1,0 +1,45 @@
+{
+  "source": "Manual Brasileiro de Fiscalização de Trânsito — MBFT 2022, Resolução CONTRAN 985/2022",
+  "sourceUrl": "https://www.gov.br/transportes/pt-br/assuntos/transito/conteudo-contran/resolucoes/mbvt20222.pdf",
+  "sourceSha256": "5214bc8cfa3c8d1b5acde7c34c3c27f2d06ea1ba1589f5bbfab5ae041e06b1b2",
+  "reviewedAt": "2026-10-09",
+  "scope": "Descrições das seis fichas conferidas. Abreviações expandidas preservando o desdobramento específico; não é catálogo integral nem consolidação de alterações posteriores.",
+  "entries": {
+    "772-20": {
+      "description": "Quando o veículo estiver em movimento, deixar de manter acesa a luz baixa de dia, em rodovias de pista simples situadas fora dos perímetros urbanos, no caso de veículos desprovidos de luzes de rodagem diurna.",
+      "page": 782,
+      "legalBasis": "Art. 250, I, e",
+      "sourceSummary": "Em mov deix de man aces luz baixa de dia, em rod pis simp sit fora per urb, veíc desp luz rod diur"
+    },
+    "527-41": {
+      "description": "Utilizar veículo para demonstrar ou exibir manobra perigosa mediante arrancada brusca.",
+      "page": 159,
+      "legalBasis": "Art. 175",
+      "sourceSummary": "Utiliz veíc demonst/exibir manobra perigosa mediante arrancada brusca."
+    },
+    "527-42": {
+      "description": "Utilizar veículo para demonstrar ou exibir manobra perigosa mediante derrapagem ou frenagem com deslizamento ou arrastamento de pneus.",
+      "page": 161,
+      "legalBasis": "Art. 175",
+      "sourceSummary": "Utiliz veíc dem/exibir manob perig med derrap/frenag c/ desliz/arrast pneus."
+    },
+    "745-50": {
+      "description": "Transitar em velocidade superior à máxima permitida em até 20%.",
+      "page": 450,
+      "legalBasis": "Art. 218, I",
+      "sourceSummary": "Transitar em velocidade superior à máxima permitida em até 20%"
+    },
+    "703-01": {
+      "description": "Conduzir motocicleta, motoneta e ciclomotor sem capacete de segurança.",
+      "page": 708,
+      "legalBasis": "Art. 244, I",
+      "sourceSummary": "Conduzir motocicleta, motoneta e ciclomotor sem capacete de segurança."
+    },
+    "516-92": {
+      "description": "Dirigir sob influência de substância psicoativa que determine dependência.",
+      "page": 108,
+      "legalBasis": "Art. 165",
+      "sourceSummary": "Dirigir sob influência de substância psicoativa que determine dependência."
+    }
+  }
+}

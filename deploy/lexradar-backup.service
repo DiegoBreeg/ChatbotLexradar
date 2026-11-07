@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup verificado do LexRadar Bot
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lexradar-bot/app
+ExecStart=/opt/lexradar-bot/app/deploy/backup-nightly.sh
+TimeoutStartSec=600
+UMask=0077

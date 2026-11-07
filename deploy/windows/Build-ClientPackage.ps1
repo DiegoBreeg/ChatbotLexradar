@@ -2,10 +2,13 @@
 param(
   [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-Za-z._-]+$')][string]$Version,
   [Parameter(Mandatory=$true)][string]$NodeRuntimeDir,
-  [string]$OutputDir = ''
+  [string]$OutputDir = '',
+  [string]$ActivationUrl = ''
 )
 
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'Common.ps1')
+if ($ActivationUrl) { $ActivationUrl=Assert-ConnectorHttpsOrigin $ActivationUrl }
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $OutputDir) { $OutputDir = Join-Path $repo 'artifacts' }
 $runtime=(Resolve-Path -LiteralPath $NodeRuntimeDir).Path
@@ -25,9 +28,10 @@ Copy-Item (Join-Path $PSScriptRoot '*.cmd') $destination
 Copy-Item $node (Join-Path $destination 'runtime')
 Copy-Item $license (Join-Path $destination 'runtime')
 Set-Content (Join-Path $destination 'VERSION') $Version -Encoding ASCII
+if ($ActivationUrl) { @{activationUrl=$ActivationUrl} | ConvertTo-Json | Set-Content (Join-Path $destination 'connector-bootstrap.json') -Encoding UTF8 }
 Copy-Item (Join-Path $repo 'docs\CLIENT-CONNECTOR.md') (Join-Path $destination 'LEIA-ME.md')
 
-$forbidden=Get-ChildItem $destination -Recurse -File | Where-Object { $_.Name -in @('.env','config.json','admin-token.dat','bridge-token.dat','connector-key') }
+$forbidden=Get-ChildItem $destination -Recurse -File | Where-Object { $_.Name -in @('.env','config.json','admin-token.dat','bridge-token.dat','connector-key','connector-credentials.json') -or $_.Extension -in @('.pem','.key','.pfx','.p12') -or $_.Name -like '.env.*' }
 if ($forbidden) { throw 'O pacote contem credencial ou configuracao privada e nao pode ser distribuido.' }
 $zip="$destination.zip"
 Compress-Archive -Path (Join-Path $destination '*') -DestinationPath $zip -CompressionLevel Optimal

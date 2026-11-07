@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { uniquePhones, maskPhone } from '../domain/phone.js';
-import { buildProfileTemplate, renderTemplate, validateTemplate } from '../domain/template.js';
+import { buildProfileTemplate, renderTemplate, validateTemplate, TEMPLATE_VARIABLES } from '../domain/template.js';
 import { isOptOutMessage, normalizeInboundEvent } from '../domain/inbound.js';
 import { isWithinDeliverySchedule, normalizeDeliverySchedule } from '../domain/schedule.js';
+import { formatInfractionCode, expandInfractionDescription, infractionDescriptionReference, descriptionNeedsReview } from '../domain/infraction-description.js';
 
 const nowIso = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
@@ -13,20 +14,21 @@ function audit(state, action, details = {}) {
   state.audit = state.audit.slice(0, 2000);
 }
 
-function publicLead(lead) {
-  return { ...lead, phones: lead.phones.map(maskPhone) };
+export function publicLead(lead) {
+  return { ...lead, infractionCodeOriginal: lead.infractionCode || '', infractionDescriptionOriginal: lead.infractionDescription || '', infractionCode: formatInfractionCode(lead.infractionCode), infractionDescription: expandInfractionDescription(lead.infractionDescription, lead.infractionCode), infractionDescriptionReference: infractionDescriptionReference(lead.infractionCode), descriptionNeedsReview: descriptionNeedsReview(lead.infractionDescription, lead.infractionCode), phones: lead.phones.map(maskPhone) };
 }
 
 function assertInfractionLeadReady(lead) {
   if (lead.type !== 'infraction') throw new Error('O perfil de primeiro contato exige um lead de multa.');
   if (!clean(lead.name, 200)) throw new Error('O lead precisa ter nome para gerar a mensagem.');
-  if (!clean(lead.infractionDescription, 500)) throw new Error('O lead precisa ter a descricao da multa.');
+  if (!expandInfractionDescription(lead.infractionDescription, lead.infractionCode)) throw new Error('O lead precisa ter a descricao da multa.');
 }
 
 function instanceDefaults(instance, index = 0) {
   return {
     ...instance,
     label: clean(instance.label || instance.name, 80),
+    role: ['dispatch', 'attendance', 'support'].includes(instance.role) ? instance.role : 'dispatch',
     enabled: instance.enabled !== false,
     operationalMode: ['primary', 'standby', 'paused'].includes(instance.operationalMode)
       ? instance.operationalMode
@@ -35,25 +37,73 @@ function instanceDefaults(instance, index = 0) {
     dailyLimit: Number.isInteger(instance.dailyLimit) ? instance.dailyLimit : 50,
     sentToday: Number(instance.sentToday) || 0,
     sentDay: instance.sentDay || '',
-    lastUsedAt: instance.lastUsedAt || ''
+    lastUsedAt: instance.lastUsedAt || '',
+    nextDispatchAt: instance.nextDispatchAt || ''
   };
 }
 
 function healthy(instance) {
-  return instance.enabled && instance.operationalMode !== 'paused' && ['open', 'connected'].includes(instance.state);
+  return instance.enabled && (instance.role || 'dispatch') === 'dispatch' && instance.operationalMode !== 'paused' && ['open', 'connected'].includes(instance.state);
+}
+
+function snapshotLead(lead) {
+  const snapshot = Object.fromEntries(['name', 'plate', 'type', 'sourceFile', 'sourceBatchId', 'processNumber'].map(field => [field, String(lead[field] || '')]));
+  const temperature = String(lead.temperature || '').trim().toLowerCase();
+  if (['hot', 'warm', 'cold', 'quente', 'morno', 'frio', 'unclassified'].includes(temperature)) snapshot.temperature = temperature;
+  return snapshot;
+}
+
+function completeFinishedCampaigns(state, at) {
+  const jobsByCampaign = new Map();
+  for (const job of state.jobs) {
+    const summary = jobsByCampaign.get(job.campaignId) || { total: 0, pending: 0, issues: 0 };
+    summary.total += 1;
+    if (['queued', 'sending'].includes(job.status)) summary.pending += 1;
+    if (['unknown', 'failed', 'blocked', 'cancelled'].includes(job.status)) summary.issues += 1;
+    jobsByCampaign.set(job.campaignId, summary);
+  }
+  let changed = false;
+  for (const campaign of state.campaigns) {
+    const summary = jobsByCampaign.get(campaign.id);
+    if (!['active', 'paused'].includes(campaign.status) || !summary?.total || summary.pending) continue;
+    campaign.status = 'completed'; campaign.completedAt = at;
+    campaign.completionStatus = summary.issues ? 'attention_required' : 'completed';
+    audit(state, 'campaign.completed', { campaignId: campaign.id, issues: summary.issues });
+    changed = true;
+  }
+  return changed;
 }
 
 export class BotService {
-  constructor({ store, evolution, dispatchEnabled = false }) {
+  constructor({ store, evolution, dispatchEnabled = false, clock = () => new Date(), temperatureService = null }) {
     this.store = store;
     this.evolution = evolution;
     this.dispatchEnabled = dispatchEnabled;
+    this.clock = clock;
+    this.temperatureService = temperatureService;
     this.processing = false;
+    this.instanceCreates = new Map();
+    this.instanceDisconnects = new Map();
+    this.instanceDeletes = new Map();
+    this.instanceRefresh = null;
+    this.instanceRefreshAt = 0;
+    this.store.state.settings ||= { companyName: '' };
+    let recovered = false;
+    for (const job of this.store.state.jobs) if (job.status === 'sending') { job.status = 'unknown'; job.error = 'Envio interrompido; confira no WhatsApp antes de repetir.'; recovered = true; }
+    if (completeFinishedCampaigns(this.store.state, this.clock().toISOString())) recovered = true;
+    if (!Array.isArray(this.store.state.messageModels)) {
+      this.store.state.messageModels = ['Quente', 'Morno', 'Frio', 'Processo'].map((name, index) => ({
+        id: id(), name, type: index === 3 ? 'process' : 'infraction', version: 1,
+        template: index === 3 ? 'Olá {{primeiro_nome}}, meu nome é {{nome_atendente}}. Entramos em contato sobre o processo {{numero_processo}}.' : 'Olá {{primeiro_nome}}, meu nome é {{nome_atendente}}. Entramos em contato sobre a infração {{descricao_infracao}}.',
+        createdAt: nowIso(), updatedAt: nowIso()
+      }));
+      this.store.save();
+    }
     const normalized = this.store.state.instances.map(instanceDefaults);
     if (JSON.stringify(normalized) !== JSON.stringify(this.store.state.instances)) {
       this.store.state.instances = normalized;
       this.store.save();
-    }
+    } else if (recovered) this.store.save();
   }
 
   status() {
@@ -70,7 +120,7 @@ export class BotService {
         updated: Number(lastImport?.updated) || 0,
         ignored: Number(lastImport?.ignored) || 0
       },
-      instances: state.instances,
+      instances: state.instances.filter(instance => !instance.deletedAt),
       leads: { total: state.leads.length, byPermission: counts(state.leads, 'contactPermission') },
       campaigns: state.campaigns,
       jobs: counts(state.jobs, 'status'),
@@ -79,36 +129,88 @@ export class BotService {
     };
   }
 
+  listModels() { return this.store.state.messageModels.map(model => ({ ...model })); }
+  settings() { return { companyName: this.store.state.settings.companyName || '' }; }
+  configureSettings(input = {}) {
+    const companyName = String(input.companyName ?? '').trim();
+    if (companyName.length > 120 || /[{}\u0000-\u001f]/.test(companyName)) throw new Error('Nome da empresa invalido.');
+    this.store.update(state => { state.settings.companyName = companyName; audit(state, 'settings.updated'); });
+    return this.settings();
+  }
+  modelVariables() { return TEMPLATE_VARIABLES; }
+
+  getModel(modelId) {
+    const model = this.store.state.messageModels.find(item => item.id === modelId);
+    if (!model) throw new Error('Modelo nao encontrado.');
+    return model;
+  }
+
+  saveModel(input = {}, modelId = null) {
+    const current = modelId ? this.getModel(modelId) : null;
+    if (current && input.expectedVersion !== undefined && input.expectedVersion !== current.version) throw Object.assign(new Error('O modelo foi alterado. Atualize a pagina antes de salvar.'), { status: 409 });
+    const name = String(input.name ?? current?.name ?? '').trim();
+    if (!name || name.length > 120) throw new Error('Nome do modelo deve ter entre 1 e 120 caracteres.');
+    const type = input.type ?? current?.type;
+    if (!['infraction', 'process'].includes(type)) throw new Error('Tipo de modelo invalido.');
+    const template = validateTemplate(input.template ?? current?.template);
+    if (this.store.state.messageModels.some(item => item.id !== modelId && item.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) throw new Error('Ja existe um modelo com esse nome.');
+    if (!current && this.store.state.messageModels.length >= 100) throw new Error('Limite de 100 modelos atingido.');
+    const model = { id: current?.id || id(), name, type, template, version: (current?.version || 0) + 1, createdAt: current?.createdAt || nowIso(), updatedAt: nowIso() };
+    this.store.update(state => {
+      if (current) Object.assign(current, model); else state.messageModels.push(model);
+      audit(state, current ? 'model.updated' : 'model.created', { modelId: model.id, version: model.version });
+    });
+    return { ...model };
+  }
+
+  deleteModel(modelId) {
+    this.getModel(modelId);
+    this.store.update(state => {
+      state.messageModels = state.messageModels.filter(item => item.id !== modelId);
+      audit(state, 'model.deleted', { modelId });
+    });
+    return { ok: true };
+  }
+
   listLeads() { return this.store.state.leads.map(publicLead); }
 
   importLeads(items) {
     if (!Array.isArray(items) || items.length > 10000) throw new Error('Envie uma lista de ate 10000 leads.');
     let inserted = 0; let updated = 0; let ignored = 0;
     this.store.update((state) => {
+      const bySource = new Map(state.leads.map(lead => [lead.sourceKey, lead]));
+      const suppressedPhones = new Set(state.suppressedPhones);
       for (const item of items) {
-        if (item?.schemaVersion !== 1 || item?.dataMode !== 'live' || !clean(item.sourceId, 100)) { ignored += 1; continue; }
+        if (item?.schemaVersion !== 1 || item?.dataMode !== 'live' || !clean(item.sourceId, 200)) { ignored += 1; continue; }
         const phones = uniquePhones(item.phones || []);
         if (!phones.length) { ignored += 1; continue; }
-        const sourceKey = `lexradar:${clean(item.sourceId, 100)}`;
-        const existing = state.leads.find((lead) => lead.sourceKey === sourceKey);
+        const sourceKey = `lexradar:${clean(item.sourceId, 200)}`;
+        const existing = bySource.get(sourceKey);
         const common = {
-          sourceKey, sourceId: clean(item.sourceId, 100), sourceBatchId: clean(item.sourceBatchId, 100),
+          sourceKey, sourceId: clean(item.sourceId, 200), sourceBatchId: clean(item.sourceBatchId, 200),
           type: item.type === 'process' ? 'process' : 'infraction', name: clean(item.name, 200), phones,
           classification: clean(item.classification, 50), infractionCode: clean(item.infractionCode, 50),
-          infractionDescription: clean(item.infractionDescription, 500), processNumber: clean(item.processNumber, 100),
-          sourceFile: clean(item.sourceFile, 260), sourceUpdatedAt: clean(item.sourceUpdatedAt, 50), dataMode: 'live', updatedAt: nowIso()
+          infractionDescription: clean(item.infractionDescription, 2000), processNumber: clean(item.processNumber, 100),
+          sourceFile: clean(item.sourceFile, 500), sourceUpdatedAt: clean(item.sourceUpdatedAt, 100), dataMode: 'live', updatedAt: nowIso()
         };
-        const suppressed = phones.some((phone) => state.suppressedPhones.includes(phone));
+        // Older installed bridges omit these optional fields. Preserve richer
+        // synchronized data when they import again; explicit empty clears it.
+        for (const [field, limit] of Object.entries({ plate: 20, noticeNumber: 100, fineAmount: 40, infractionDate: 50, infractionTime: 20, publicationDate: 50, processType: 200, deadline: 100 })) {
+          if (Object.hasOwn(item, field)) common[field] = clean(item[field], limit);
+          else if (!existing) common[field] = '';
+        }
+        const suppressed = phones.some((phone) => suppressedPhones.has(phone));
         if (existing) {
           Object.assign(existing, common);
           if (suppressed) { existing.contactPermission = 'blocked'; existing.permissionReason = 'Descadastro solicitado pelo telefone.'; }
           updated += 1;
         } else {
-          state.leads.push({
+          const lead = {
             id: id(), ...common,
             contactPermission: suppressed ? 'blocked' : 'pending_review',
             permissionReason: suppressed ? 'Descadastro solicitado pelo telefone.' : '', createdAt: nowIso()
-          });
+          };
+          state.leads.push(lead); bySource.set(sourceKey, lead);
           inserted += 1;
         }
       }
@@ -120,18 +222,27 @@ export class BotService {
   setLeadPermission(ids, permission, reason) {
     if (!['approved', 'blocked', 'pending_review'].includes(permission)) throw new Error('Permissao invalida.');
     if (!Array.isArray(ids) || !ids.length) throw new Error('Selecione ao menos um lead.');
+    const selected = new Set(ids);
     let changed = 0;
     this.store.update((state) => {
-      if (permission === 'approved' && state.leads.some((lead) => ids.includes(lead.id) && lead.phones.some((phone) => state.suppressedPhones.includes(phone)))) throw new Error('Lead com descadastro nao pode ser aprovado.');
-      for (const lead of state.leads) if (ids.includes(lead.id)) { lead.contactPermission = permission; lead.permissionReason = clean(reason, 500); lead.permissionUpdatedAt = nowIso(); changed += 1; }
+      const suppressed = new Set(state.suppressedPhones);
+      if (permission === 'approved' && state.leads.some((lead) => selected.has(lead.id) && lead.phones.some((phone) => suppressed.has(phone)))) throw new Error('Lead com descadastro nao pode ser aprovado.');
+      for (const lead of state.leads) if (selected.has(lead.id)) { lead.contactPermission = permission; lead.permissionReason = clean(reason, 500); lead.permissionUpdatedAt = nowIso(); changed += 1; }
       audit(state, 'leads.permission-changed', { permission, changed });
     });
     return { changed };
   }
 
-  previewMessage(leadId, senderName, continuationTemplate = '') {
+  previewMessage(leadId, senderName, continuationTemplate = '', modelId = null, modelVersion = undefined) {
     const lead = this.store.state.leads.find((item) => item.id === leadId);
     if (!lead) throw new Error('Lead nao encontrado.');
+    if (modelId) {
+      const model = this.getModel(modelId);
+      if (modelVersion !== undefined && modelVersion !== model.version) throw Object.assign(new Error('O modelo foi alterado. Atualize a pagina e gere uma nova previa.'), { status: 409 });
+      if (lead.type !== model.type) throw new Error('O tipo do contato nao corresponde ao modelo selecionado.');
+      const message = renderTemplate(model.template, lead, { senderName: clean(senderName, 80), companyName: this.settings().companyName, strict: true });
+      return { leadId: lead.id, modelId: model.id, modelVersion: model.version, messageProfile: 'model', template: model.template, message, characterCount: message.length };
+    }
     assertInfractionLeadReady(lead);
     const template = buildProfileTemplate('infraction_first_contact', senderName, continuationTemplate);
     const message = renderTemplate(template, lead, { senderName: clean(senderName, 80) });
@@ -147,25 +258,85 @@ export class BotService {
   async addInstance(name) {
     const safeName = clean(name, 60);
     if (!/^[a-zA-Z0-9_-]{2,60}$/.test(safeName)) throw new Error('Nome de instancia invalido.');
-    if (this.store.state.instances.some((item) => item.name === safeName)) throw new Error('Instancia ja cadastrada.');
-    const response = await this.evolution.createInstance(safeName);
-    const hasPrimary = this.store.state.instances.some((item) => item.operationalMode === 'primary');
-    const instance = {
-      id: id(), name: safeName, label: safeName, enabled: true, state: 'created',
-      operationalMode: hasPrimary ? 'standby' : 'primary', priority: this.store.state.instances.length,
-      dailyLimit: 50, sentToday: 0, sentDay: '', lastUsedAt: '', createdAt: nowIso()
-    };
-    this.store.update((state) => { state.instances.push(instance); audit(state, 'instance.created', { instance: safeName }); });
-    return { instance, evolution: response };
+    const existingLine = this.store.state.instances.find(item => item.name === safeName);
+    if (existingLine) throw new Error(existingLine.deletedAt ? 'Este nome já foi usado. Escolha outro nome para preservar o histórico.' : 'Instancia ja cadastrada.');
+    if (this.instanceCreates.has(safeName)) return this.instanceCreates.get(safeName);
+    const pending = (async () => {
+      const response = await this.evolution.createInstance(safeName);
+      const hasPrimary = this.store.state.instances.some((item) => item.operationalMode === 'primary');
+      const instance = {
+        id: id(), name: safeName, label: safeName, role: 'dispatch', enabled: true, state: 'created',
+        operationalMode: hasPrimary ? 'standby' : 'primary', priority: this.store.state.instances.length,
+        dailyLimit: 50, sentToday: 0, sentDay: '', lastUsedAt: '', nextDispatchAt: '', createdAt: nowIso()
+      };
+      this.store.update((state) => { state.instances.push(instance); audit(state, 'instance.created', { instance: safeName }); });
+      return { instance, evolution: response };
+    })();
+    this.instanceCreates.set(safeName, pending);
+    try { return await pending; }
+    finally { this.instanceCreates.delete(safeName); }
   }
 
-  async qr(name) { return this.evolution.connect(name); }
+  async qr(name) {
+    const line = this.store.state.instances.find(instance => instance.name === name && !instance.deletedAt);
+    if (!line) throw new Error('Instancia nao encontrada.');
+    if (this.instanceDeletes.has(name)) throw Object.assign(new Error('Aguarde a exclusão desta linha.'), { status: 409 });
+    if (this.instanceDisconnects.has(name)) throw Object.assign(new Error('Aguarde a desconexao da linha antes de gerar outro QR Code.'), { status: 409 });
+    if (['open', 'connected'].includes(line.state)) throw Object.assign(new Error('A linha ja esta conectada. Desconecte antes de trocar o numero.'), { status: 409 });
+    return this.evolution.connect(name);
+  }
+
+  async disconnectInstance(instanceId) {
+    const instance = this.store.state.instances.find(item => item.id === instanceId && !item.deletedAt);
+    if (!instance) throw new Error('Instancia nao encontrada.');
+    if (this.instanceDisconnects.has(instance.name)) return this.instanceDisconnects.get(instance.name);
+    const attendanceSending = this.store.state.attendance?.conversations?.some(conversation => conversation.instance === instance.name && conversation.messages?.some(message => message.status === 'sending'));
+    if (attendanceSending || this.store.state.jobs.some(job => job.instanceId === instanceId && job.status === 'sending') || this.store.state.testMessages?.some(record => record.instanceId === instanceId && record.status === 'sending')) {
+      throw Object.assign(new Error('Aguarde o envio em andamento antes de desconectar esta linha.'), { status: 409 });
+    }
+    if (typeof this.evolution.logout !== 'function') throw new Error('Desconexao da linha indisponivel nesta integracao.');
+    // Persist the pause first: no worker may reserve this line while logout is pending.
+    this.store.update(state => {
+      const line = state.instances.find(item => item.id === instanceId);
+      line.enabled = false; line.operationalMode = 'paused'; line.state = 'disconnecting'; line.lastError = '';
+      audit(state, 'instance.disconnect-requested', { instance: line.name });
+    });
+    const pending = (async () => {
+      let failure;
+      try {
+        const connection = await this.evolution.connectionState(instance.name);
+        const state = connection?.instance?.state || connection?.state;
+        if (state !== 'close') await this.evolution.logout(instance.name);
+      } catch (error) { failure = error; }
+      // Evolution 2.3.7 may report a logout error after the session closes.
+      // Only an independent connectionState confirmation makes that case success.
+      let disconnected = false;
+      try {
+        const connection = await this.evolution.connectionState(instance.name);
+        disconnected = (connection?.instance?.state || connection?.state) === 'close';
+      } catch { /* Keep the disabled line unavailable until manually checked. */ }
+      this.store.update(state => {
+        const line = state.instances.find(item => item.id === instanceId);
+        line.state = disconnected ? 'close' : 'unavailable'; line.lastHealthAt = nowIso();
+        line.lastError = disconnected ? '' : 'Nao foi possivel confirmar a desconexao. Confira a linha antes de gerar outro QR Code.';
+        if (disconnected) { line.phoneNumber = ''; line.disconnectedAt = nowIso(); }
+        audit(state, disconnected ? 'instance.disconnected' : 'instance.disconnect-unconfirmed', { instance: line.name });
+      });
+      if (!disconnected) throw Object.assign(new Error('Nao foi possivel confirmar a desconexao. A linha permanece pausada.'), { status: failure?.status || 502 });
+      return { instance: { ...this.store.state.instances.find(item => item.id === instanceId) }, disconnected: true };
+    })();
+    this.instanceDisconnects.set(instance.name, pending);
+    try { return await pending; }
+    finally { this.instanceDisconnects.delete(instance.name); }
+  }
 
   updateInstance(instanceId, input = {}) {
     let result;
     this.store.update((state) => {
-      const instance = state.instances.find((item) => item.id === instanceId);
+      const instance = state.instances.find((item) => item.id === instanceId && !item.deletedAt);
       if (!instance) throw new Error('Instancia nao encontrada.');
+      if (this.instanceDeletes.has(instance.name)) throw Object.assign(new Error('Aguarde a exclusão desta linha.'), { status: 409 });
+      if (this.instanceDisconnects.has(instance.name)) throw Object.assign(new Error('Aguarde a desconexao da linha antes de alterar suas configuracoes.'), { status: 409 });
       if (input.label !== undefined) instance.label = clean(input.label, 80) || instance.name;
       if (input.enabled !== undefined) instance.enabled = Boolean(input.enabled);
       if (input.dailyLimit !== undefined) {
@@ -196,38 +367,87 @@ export class BotService {
     return this.updateInstance(instanceId, { operationalMode: 'primary', enabled: true });
   }
 
-  async refreshInstances() {
-    const results = [];
-    let providerInstances = [];
-    if (typeof this.evolution.fetchInstances === 'function') {
-      try { providerInstances = await this.evolution.fetchInstances(); } catch { providerInstances = []; }
-    }
-    for (const instance of this.store.state.instances) {
+  async deleteInstance(instanceId) {
+    const line = this.store.state.instances.find(item => item.id === instanceId && !item.deletedAt);
+    if (!line) throw new Error('Instancia nao encontrada.');
+    if (this.instanceDeletes.has(line.name)) return this.instanceDeletes.get(line.name);
+    if (this.store.state.jobs.some(job => ['queued', 'sending'].includes(job.status) && (job.instanceId === instanceId || this.store.state.campaigns.find(campaign => campaign.id === job.campaignId)?.instanceIds.includes(instanceId)))) throw Object.assign(new Error('Esta linha tem envios pendentes. Confira e resolva a fila antes de excluí-la.'), { status: 409 });
+    if (typeof this.evolution.deleteInstance !== 'function') throw new Error('Exclusão de linha indisponível.');
+    const pending = (async () => {
+      this.store.update(state => { state.instances.find(item => item.id === instanceId).deletingAt = nowIso(); });
       try {
-        const response = await this.evolution.connectionState(instance.name);
-        const state = response?.instance?.state || response?.state || 'unknown';
-        const provider = providerInstances.find((item) => item?.name === instance.name || item?.instance?.instanceName === instance.name);
-        const owner = provider?.ownerJid || provider?.number || provider?.instance?.owner || '';
-        instance.state = state; instance.lastHealthAt = nowIso(); instance.lastError = '';
-        if (owner) instance.phoneNumber = clean(String(owner).replace(/@.*$/, ''), 30);
-        results.push({ name: instance.name, state, phoneNumber: instance.phoneNumber || '' });
-      } catch (error) {
-        instance.state = 'unavailable'; instance.lastHealthAt = nowIso(); instance.lastError = error.message;
-        results.push({ name: instance.name, state: 'unavailable' });
+        await this.disconnectInstance(instanceId);
+        try { await this.evolution.deleteInstance(line.name); }
+        catch (error) { if (error.status !== 404) throw new Error('Não foi possível excluir a linha no provedor. Ela permanece pausada; tente novamente.'); }
+        this.store.update(state => {
+          const saved = state.instances.find(item => item.id === instanceId);
+          saved.deletedAt = nowIso(); saved.state = 'deleted'; saved.enabled = false; saved.operationalMode = 'paused'; saved.phoneNumber = '';
+          delete saved.deletingAt;
+          audit(state, 'instance.deleted', { instance: saved.name, instanceId });
+        });
+        return { deleted: true, instanceId, historyPreserved: true };
+      } finally { this.store.update(state => { const saved = state.instances.find(item => item.id === instanceId); if (saved) delete saved.deletingAt; }); }
+    })();
+    this.instanceDeletes.set(line.name, pending);
+    try { return await pending; }
+    finally { this.instanceDeletes.delete(line.name); }
+  }
+
+  async refreshInstances({ maxAgeMs = 0 } = {}) {
+    if (this.instanceRefresh) return this.instanceRefresh;
+    if (maxAgeMs > 0 && Date.now() - this.instanceRefreshAt < maxAgeMs) return;
+    const pending = (async () => {
+      const instances = this.store.state.instances.filter(instance => !instance.deletedAt).map(instance => ({ id: instance.id, name: instance.name }));
+      let providerInstances = [];
+      if (typeof this.evolution.fetchInstances === 'function') {
+        try { const fetched = await this.evolution.fetchInstances(); if (Array.isArray(fetched)) providerInstances = fetched; } catch { /* Health queries still run per line. */ }
       }
-    }
-    this.store.save();
-    return results;
+      const providerByName = new Map(providerInstances.map(item => [item?.name || item?.instance?.instanceName, item]));
+      const results = new Array(instances.length); let cursor = 0;
+      const worker = async () => {
+        while (cursor < instances.length) {
+          const index = cursor++; const instance = instances[index];
+          try {
+            const response = await this.evolution.connectionState(instance.name);
+            const state = response?.instance?.state || response?.state || 'unknown';
+            const provider = providerByName.get(instance.name);
+            const owner = provider?.ownerJid || provider?.number || provider?.instance?.owner || '';
+            results[index] = { id: instance.id, name: instance.name, state, owner: owner ? clean(String(owner).replace(/@.*$/, ''), 30) : '', error: '' };
+          } catch (error) { results[index] = { id: instance.id, name: instance.name, state: 'unavailable', owner: '', error: clean(error.message, 500) }; }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, instances.length) }, worker));
+      this.store.update(state => {
+        const liveById = new Map(state.instances.map(instance => [instance.id, instance]));
+        for (const result of results) {
+          const line = liveById.get(result.id);
+          if (!line || line.deletedAt || this.instanceDisconnects.has(line.name) || this.instanceDeletes.has(line.name)) continue;
+          line.state = result.state; line.lastHealthAt = nowIso(); line.lastError = result.error;
+          if (result.owner && ['open', 'connected'].includes(result.state)) line.phoneNumber = result.owner;
+        }
+      });
+      this.instanceRefreshAt = Date.now();
+      return results.map(result => {
+        const line = this.store.state.instances.find(instance => instance.id === result.id);
+        return { name: result.name, state: line?.state || result.state, phoneNumber: line?.phoneNumber || '' };
+      });
+    })();
+    this.instanceRefresh = pending;
+    try { return await pending; }
+    finally { this.instanceRefresh = null; }
   }
 
   createCampaign(input) {
-    const messageProfile = input?.messageProfile || 'custom';
+    const model = input?.modelId ? this.getModel(input.modelId) : null;
+    if (model && input.modelVersion !== undefined && input.modelVersion !== model.version) throw Object.assign(new Error('O modelo foi alterado. Atualize a pagina e gere uma nova previa.'), { status: 409 });
+    const messageProfile = model ? 'model' : (input?.messageProfile || 'custom');
     const senderName = clean(input?.senderName, 80);
     const rawContinuationTemplate = String(input?.continuationTemplate || '').trim();
     if (rawContinuationTemplate.length > 3500) throw new Error('A continuacao excede 3500 caracteres.');
     const continuationTemplate = rawContinuationTemplate;
-    if (!['custom', 'infraction_first_contact'].includes(messageProfile)) throw new Error('Perfil de mensagem desconhecido.');
-    const template = messageProfile === 'infraction_first_contact'
+    if (!['custom', 'infraction_first_contact', 'model'].includes(messageProfile)) throw new Error('Perfil de mensagem desconhecido.');
+    if (messageProfile === 'model' && !model) throw new Error('Selecione um modelo salvo.');
+    const template = model ? model.template : messageProfile === 'infraction_first_contact'
       ? buildProfileTemplate(messageProfile, senderName, continuationTemplate)
       : validateTemplate(input?.template);
     const minDelayMs = Math.max(1000, Number(input?.minDelayMs) || 30000);
@@ -235,7 +455,10 @@ export class BotService {
     if (maxDelayMs > 86400000) throw new Error('Delay maximo excede 24 horas.');
     const instanceIds = Array.isArray(input?.instanceIds) ? input.instanceIds : [];
     if (!instanceIds.length) throw new Error('Selecione ao menos uma instancia.');
-    if (instanceIds.some((value) => !this.store.state.instances.some((instance) => instance.id === value))) throw new Error('Instancia desconhecida.');
+    if (instanceIds.some((value) => !this.store.state.instances.some((instance) => instance.id === value && !instance.deletedAt))) throw new Error('Instancia desconhecida.');
+    if (instanceIds.some(value => (this.store.state.instances.find(instance => instance.id === value).role || 'dispatch') !== 'dispatch')) throw new Error('Linhas de atendimento e suporte nao participam de campanhas.');
+    const routingMode = input?.routingMode || 'primary';
+    if (!['primary', 'round_robin'].includes(routingMode)) throw new Error('Modo de distribuicao invalido.');
     const primaryInstanceId = input?.primaryInstanceId || instanceIds[0];
     if (!instanceIds.includes(primaryInstanceId)) throw new Error('Instancia principal deve participar da campanha.');
     const fallbackInstanceIds = [...new Set(Array.isArray(input?.fallbackInstanceIds)
@@ -248,6 +471,8 @@ export class BotService {
     const campaign = {
       id: id(), name: clean(input.name, 120) || 'Campanha sem nome', template, minDelayMs, maxDelayMs,
       messageProfile, senderName, continuationTemplate,
+      companyName: this.settings().companyName, routingMode, routingCursor: 0,
+      ...(model ? { modelId: model.id, modelName: model.name, modelVersion: model.version, modelType: model.type } : {}),
       instanceIds, primaryInstanceId, fallbackInstanceIds, failoverMode,
       deliverySchedule,
       status: 'draft', runtimeStatus: 'ready', createdAt: nowIso(), nextDispatchAt: ''
@@ -257,36 +482,78 @@ export class BotService {
   }
 
   activateCampaign(campaignId, leadIds) {
-    let created = 0;
-    this.store.update((state) => {
-      const campaign = state.campaigns.find((item) => item.id === campaignId);
-      if (!campaign) throw new Error('Campanha nao encontrada.');
-      const selected = new Set(Array.isArray(leadIds) ? leadIds : []);
-      for (const lead of state.leads) {
-        if ((selected.size && !selected.has(lead.id)) || lead.contactPermission !== 'approved') continue;
-        if (campaign.messageProfile === 'infraction_first_contact') {
-          try { assertInfractionLeadReady(lead); } catch { continue; }
-        }
-        const phone = lead.phones[0];
-        const key = `${campaign.id}:${lead.id}:${phone}`;
-        if (state.jobs.some((job) => job.idempotencyKey === key)) continue;
-        const message = renderTemplate(campaign.template, lead, { senderName: campaign.senderName });
-        state.jobs.push({
-          id: id(), idempotencyKey: key, campaignId: campaign.id, leadId: lead.id, phone,
-          message, messageProfile: campaign.messageProfile,
-          status: 'queued', attempts: 0, availableAt: nowIso(), createdAt: nowIso()
-        });
-        created += 1;
+    const state = this.store.state;
+    const campaign = state.campaigns.find(item => item.id === campaignId);
+    if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (campaign.instanceIds.some(instanceId => !state.instances.some(instance => instance.id === instanceId && !instance.deletedAt))) throw new Error('A campanha utiliza uma linha excluída. Prepare uma nova campanha com linhas disponíveis.');
+    if (!Array.isArray(leadIds) || !leadIds.length) throw new Error('Selecione ao menos um lead.');
+    const selected = new Set(leadIds);
+    const knownLeads = new Set(state.leads.map(lead => lead.id));
+    if (leadIds.some(leadId => !knownLeads.has(leadId))) throw new Error('Lead nao encontrado.');
+    const existingKeys = new Set(state.jobs.map(job => job.idempotencyKey));
+    const existingPhones = new Set(state.jobs.filter(job => job.campaignId === campaign.id).map(job => job.phone));
+    const suppressed = new Set(state.suppressedPhones);
+    const jobs = [];
+    const preparedAt = this.clock().toISOString();
+    for (const lead of state.leads) {
+      if (!selected.has(lead.id) || lead.contactPermission !== 'approved') continue;
+      if (campaign.messageProfile === 'infraction_first_contact') {
+        try { assertInfractionLeadReady(lead); } catch { continue; }
       }
-      if (!created) throw new Error('Nenhum lead aprovado e inedito foi selecionado.');
+      if (campaign.messageProfile === 'model' && lead.type !== campaign.modelType) throw new Error('O tipo do contato nao corresponde ao modelo da campanha.');
+      const phone = lead.phones[0];
+      if (!phone || suppressed.has(phone)) continue;
+      const key = campaign.id + ':' + lead.id + ':' + phone;
+      if (existingKeys.has(key) || existingPhones.has(phone)) continue;
+      const message = renderTemplate(campaign.template, lead, { senderName: campaign.senderName, companyName: campaign.companyName, strict: campaign.messageProfile === 'model' });
+      const temperatureEvent = this.temperatureService?.evaluate(lead);
+      const leadSnapshot = snapshotLead(lead);
+      if (temperatureEvent) leadSnapshot.temperature = temperatureEvent.temperature;
+      jobs.push({ id: id(), idempotencyKey: key, campaignId: campaign.id, leadId: lead.id, leadSnapshot, ...(temperatureEvent ? { temperature: temperatureEvent.temperature, temperatureEvent } : {}), phone, message, messageProfile: campaign.messageProfile, status: 'queued', attempts: 0, availableAt: preparedAt, createdAt: preparedAt });
+      existingKeys.add(key); existingPhones.add(phone);
+    }
+    if (!jobs.length) throw new Error('Nenhum lead aprovado e inedito foi selecionado.');
+    this.store.update(current => {
+      current.jobs.push(...jobs);
+      for (const job of jobs) if (job.temperatureEvent) {
+        const lead = current.leads.find(item => item.id === job.leadId);
+        const previous = lead.temperature || 'unclassified';
+        lead.temperature = job.temperature; lead.temperatureUpdatedAt = job.temperatureEvent.classifiedAt;
+        current.temperatureHistory ||= [];
+        current.temperatureHistory.push({ id: id(), leadId: job.leadId, jobId: job.id, campaignId, previous, ...job.temperatureEvent });
+      }
       campaign.status = 'active'; campaign.activatedAt = nowIso();
-      audit(state, 'campaign.activated', { campaignId, jobs: created });
+      delete campaign.completedAt; delete campaign.completionStatus;
+      audit(current, 'campaign.activated', { campaignId, jobs: jobs.length });
     });
-    return { created };
+    return { created: jobs.length };
   }
 
   pauseCampaign(campaignId) {
-    this.store.update((state) => { const campaign = state.campaigns.find((item) => item.id === campaignId); if (!campaign) throw new Error('Campanha nao encontrada.'); campaign.status = 'paused'; audit(state, 'campaign.paused', { campaignId }); });
+    let result;
+    this.store.update((state) => {
+      const campaign = state.campaigns.find((item) => item.id === campaignId);
+      if (!campaign) throw new Error('Campanha nao encontrada.');
+      if (!['active', 'paused'].includes(campaign.status)) throw Object.assign(new Error('Somente uma campanha ativa pode ser pausada.'), { status: 409 });
+      campaign.status = 'paused'; campaign.pausedAt = this.clock().toISOString();
+      audit(state, 'campaign.paused', { campaignId }); result = { ...campaign };
+    });
+    return result;
+  }
+
+  resumeCampaign(campaignId) {
+    let result;
+    this.store.update(state => {
+      const campaign = state.campaigns.find(item => item.id === campaignId);
+      if (!campaign) throw new Error('Campanha nao encontrada.');
+      if (campaign.status !== 'paused') throw Object.assign(new Error('Somente uma campanha pausada pode ser retomada.'), { status: 409 });
+      const queued = state.jobs.filter(job => job.campaignId === campaignId && job.status === 'queued').length;
+      if (!queued) throw Object.assign(new Error('Esta campanha nao possui mensagens pendentes para retomar.'), { status: 409 });
+      campaign.status = 'active'; campaign.runtimeStatus = 'ready'; campaign.resumedAt = this.clock().toISOString();
+      audit(state, 'campaign.resumed', { campaignId, queued });
+      result = { campaign: { ...campaign }, queued };
+    });
+    return result;
   }
 
   setCampaignRouting(campaignId, input = {}) {
@@ -297,7 +564,8 @@ export class BotService {
       const primaryInstanceId = input.primaryInstanceId || campaign.primaryInstanceId || campaign.instanceIds[0];
       const fallbackInstanceIds = [...new Set(Array.isArray(input.fallbackInstanceIds) ? input.fallbackInstanceIds : (campaign.fallbackInstanceIds || []))];
       const allIds = [primaryInstanceId, ...fallbackInstanceIds];
-      if (allIds.some((value) => !state.instances.some((instance) => instance.id === value))) throw new Error('Instancia desconhecida.');
+      if (allIds.some((value) => !state.instances.some((instance) => instance.id === value && !instance.deletedAt))) throw new Error('Instancia desconhecida.');
+      if (allIds.some(value => (state.instances.find(instance => instance.id === value).role || 'dispatch') !== 'dispatch')) throw new Error('Linhas de atendimento e suporte nao participam de campanhas.');
       if (fallbackInstanceIds.includes(primaryInstanceId)) throw new Error('A linha principal nao pode ser contingencia.');
       const failoverMode = input.failoverMode || campaign.failoverMode || 'manual';
       if (!['manual', 'automatic'].includes(failoverMode)) throw new Error('Modo de failover invalido.');
@@ -305,6 +573,10 @@ export class BotService {
       campaign.fallbackInstanceIds = fallbackInstanceIds;
       campaign.instanceIds = allIds;
       campaign.failoverMode = failoverMode;
+      if (input.routingMode !== undefined) {
+        if (!['primary', 'round_robin'].includes(input.routingMode)) throw new Error('Modo de distribuicao invalido.');
+        campaign.routingMode = input.routingMode;
+      }
       campaign.runtimeStatus = 'ready';
       campaign.routingUpdatedAt = nowIso();
       audit(state, 'campaign.routing-configured', { campaignId, failoverMode, primaryInstanceId, fallbackCount: fallbackInstanceIds.length });
@@ -313,14 +585,26 @@ export class BotService {
     return result;
   }
 
-  chooseInstance(campaign) {
-    const day = new Date().toISOString().slice(0, 10);
+  chooseInstance(campaign, current = this.clock()) {
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(current);
     const primaryId = campaign.primaryInstanceId || campaign.instanceIds[0];
     const fallbackIds = campaign.fallbackInstanceIds || campaign.instanceIds.filter((value) => value !== primaryId);
     const orderedIds = [primaryId, ...fallbackIds];
     const candidates = orderedIds.map((instanceId) => this.store.state.instances.find((item) => item.id === instanceId)).filter(Boolean);
     for (const item of candidates) if (item.sentDay !== day) { item.sentDay = day; item.sentToday = 0; }
-    const available = (item) => healthy(item) && item.sentToday < item.dailyLimit;
+    // The same line may belong to several campaigns. Its cooldown must survive
+    // switching campaigns and restarting the worker.
+    const available = (item) => healthy(item) && item.sentToday < item.dailyLimit
+      && (!item.nextDispatchAt || new Date(item.nextDispatchAt).getTime() <= current.getTime())
+      && (!item.lastUsedAt || new Date(item.lastUsedAt).getTime() + campaign.minDelayMs <= current.getTime());
+    if (campaign.routingMode === 'round_robin') {
+      const start = Number(campaign.routingCursor || 0) % candidates.length;
+      for (let offset = 0; offset < candidates.length; offset++) {
+        const index = (start + offset) % candidates.length;
+        if (available(candidates[index])) return { instance: candidates[index], usedFallback: false, nextCursor: (index + 1) % candidates.length };
+      }
+      return undefined;
+    }
     if (available(candidates[0])) return { instance: candidates[0], usedFallback: false };
     if ((campaign.failoverMode || 'manual') !== 'automatic') return undefined;
     const fallback = candidates.slice(1).find(available);
@@ -329,55 +613,95 @@ export class BotService {
 
   async tick() {
     if (this.processing || !this.dispatchEnabled) return false;
-    const current = new Date();
-    let due; let campaign; let stateChanged = false;
-    for (const job of this.store.state.jobs) {
-      if (job.status !== 'queued' || new Date(job.availableAt).getTime() > current.getTime()) continue;
-      const candidate = this.store.state.campaigns.find((item) => item.id === job.campaignId);
-      if (!candidate || candidate.status !== 'active' || (candidate.nextDispatchAt && new Date(candidate.nextDispatchAt).getTime() > current.getTime())) continue;
-      if (!isWithinDeliverySchedule(current, candidate.deliverySchedule || { enabled: false })) {
-        if (candidate.runtimeStatus !== 'waiting_schedule') {
-          candidate.runtimeStatus = 'waiting_schedule';
-          audit(this.store.state, 'campaign.waiting-schedule', { campaignId: candidate.id });
-          stateChanged = true;
-        }
-        continue;
-      }
-      due = job; campaign = candidate; break;
-    }
-    if (stateChanged) this.store.save();
-    if (!due || !campaign) return false;
-    const lead = this.store.state.leads.find((item) => item.id === due.leadId);
-    if (!lead || lead.contactPermission !== 'approved') { due.status = 'blocked'; due.error = 'Lead sem permissao vigente.'; this.store.save(); return true; }
-    const route = this.chooseInstance(campaign);
-    if (!route) {
-      if (campaign.runtimeStatus !== 'waiting_instance') {
-        campaign.runtimeStatus = 'waiting_instance'; campaign.lastRoutingIssueAt = nowIso();
-        audit(this.store.state, 'campaign.waiting-instance', { campaignId: campaign.id, failoverMode: campaign.failoverMode || 'manual' });
-        this.store.save();
-      }
-      return false;
-    }
-    const { instance, usedFallback } = route;
-    campaign.runtimeStatus = usedFallback ? 'using_fallback' : 'ready';
     this.processing = true;
-    due.status = 'sending'; due.instanceId = instance.id; due.attempts += 1; due.startedAt = nowIso(); this.store.save();
     try {
-      const message = due.message || renderTemplate(campaign.template, lead, { senderName: campaign.senderName });
-      const response = await this.evolution.sendText(instance.name, due.phone, message);
-      due.status = 'sent'; due.sentAt = nowIso(); due.providerMessageId = clean(response?.key?.id || response?.messageId, 200);
-      instance.sentToday += 1; instance.lastUsedAt = nowIso();
+      const current = this.clock();
+      let due; let campaign; let route; let stateChanged = false; let jobsBlocked = false;
+      const campaignById = new Map(this.store.state.campaigns.map(item => [item.id, item]));
+      const leadById = new Map(this.store.state.leads.map(item => [item.id, item]));
+      const unavailableCampaigns = new Set();
+      const suppressedPhones = new Set(this.store.state.suppressedPhones);
+      for (const job of this.store.state.jobs) {
+        if (job.status !== 'queued' || new Date(job.availableAt).getTime() > current.getTime()) continue;
+        if (unavailableCampaigns.has(job.campaignId)) continue;
+        const candidate = campaignById.get(job.campaignId);
+        if (!candidate || candidate.status !== 'active' || (candidate.nextDispatchAt && new Date(candidate.nextDispatchAt).getTime() > current.getTime())) continue;
+        if (!isWithinDeliverySchedule(current, candidate.deliverySchedule || { enabled: false })) {
+          if (candidate.runtimeStatus !== 'waiting_schedule') {
+            candidate.runtimeStatus = 'waiting_schedule';
+            audit(this.store.state, 'campaign.waiting-schedule', { campaignId: candidate.id });
+            stateChanged = true;
+          }
+          unavailableCampaigns.add(candidate.id);
+          continue;
+        }
+        const lead = leadById.get(job.leadId);
+        if (!lead || lead.contactPermission !== 'approved' || !lead.phones.includes(job.phone) || suppressedPhones.has(job.phone)) {
+          job.status = 'blocked'; job.error = 'Lead sem permissao vigente ou telefone alterado.';
+          stateChanged = true; jobsBlocked = true; continue;
+        }
+        const selectedRoute = this.chooseInstance(candidate, current);
+        if (!selectedRoute) {
+          if (candidate.runtimeStatus !== 'waiting_instance') {
+            candidate.runtimeStatus = 'waiting_instance'; candidate.lastRoutingIssueAt = current.toISOString();
+            audit(this.store.state, 'campaign.waiting-instance', { campaignId: candidate.id, failoverMode: candidate.failoverMode || 'manual' });
+            stateChanged = true;
+          }
+          unavailableCampaigns.add(candidate.id);
+          // An offline/cooling-down line must not block unrelated campaigns.
+          continue;
+        }
+        due = job; campaign = candidate; route = selectedRoute; break;
+      }
+      if (completeFinishedCampaigns(this.store.state, current.toISOString())) stateChanged = true;
+      if (stateChanged) this.store.save();
+      if (!due || !campaign) return jobsBlocked;
+      const { instance, usedFallback } = route;
       const delay = campaign.minDelayMs + Math.floor(Math.random() * (campaign.maxDelayMs - campaign.minDelayMs + 1));
-      campaign.nextDispatchAt = new Date(Date.now() + delay).toISOString();
-      audit(this.store.state, 'message.sent', { jobId: due.id, campaignId: campaign.id, instance: instance.name });
-      if (usedFallback) audit(this.store.state, 'campaign.failover-used', { campaignId: campaign.id, instance: instance.name });
-    } catch (error) {
-      due.error = clean(error.message, 500);
-      if (error.permanent || due.attempts >= 3) due.status = 'failed';
-      else { due.status = 'queued'; due.availableAt = new Date(Date.now() + (30000 * (2 ** (due.attempts - 1)))).toISOString(); }
-      audit(this.store.state, 'message.failed', { jobId: due.id, permanent: Boolean(error.permanent) });
-    } finally { this.store.save(); this.processing = false; }
-    return true;
+      const lead = this.store.state.leads.find(item => item.id === due.leadId);
+      const message = due.message || renderTemplate(campaign.template, lead, { senderName: campaign.senderName, companyName: campaign.companyName, strict: campaign.messageProfile === 'model' });
+      const reservedDay = instance.sentDay;
+      // Persist the reservation before calling the provider. An uncertain send
+      // consumes one daily slot, because it may already have reached WhatsApp.
+      this.store.update(() => {
+        campaign.runtimeStatus = usedFallback ? 'using_fallback' : 'ready';
+        due.status = 'sending'; due.instanceId = instance.id; due.instanceName = instance.name;
+        due.senderPhone = clean(instance.phoneNumber, 30); due.leadSnapshot ||= snapshotLead(lead);
+        due.attempts += 1; due.startedAt = current.toISOString();
+        instance.sentToday += 1;
+        instance.nextDispatchAt = campaign.nextDispatchAt = new Date(current.getTime() + delay).toISOString();
+      });
+      let response; let failure;
+      try { response = await this.evolution.sendText(instance.name, due.phone, message); }
+      catch (error) { failure = error; }
+      // A concurrent request may have rolled back JsonStore.state while the
+      // provider was pending. Resolve live objects instead of stale references.
+      this.store.update(state => {
+        const job = state.jobs.find(item => item.id === due.id);
+        const activeCampaign = state.campaigns.find(item => item.id === campaign.id);
+        const activeLine = state.instances.find(item => item.id === instance.id);
+        if (!job || !activeCampaign || !activeLine) throw new Error('Estado do envio nao encontrado para confirmacao.');
+        const completedAt = this.clock();
+        activeLine.nextDispatchAt = activeCampaign.nextDispatchAt = new Date(completedAt.getTime() + delay).toISOString();
+        if (!failure) {
+          job.status = 'sent'; job.sentAt = completedAt.toISOString(); job.providerMessageId = clean(response?.key?.id || response?.messageId, 200);
+          activeLine.lastUsedAt = completedAt.toISOString();
+          if (route.nextCursor !== undefined) activeCampaign.routingCursor = route.nextCursor;
+          audit(state, 'message.sent', { jobId: job.id, campaignId: activeCampaign.id, instance: activeLine.name });
+          if (usedFallback) audit(state, 'campaign.failover-used', { campaignId: activeCampaign.id, instance: activeLine.name });
+        } else {
+          job.error = clean(failure.message, 500);
+          const rejected = failure.permanent || failure.status === 429;
+          if (rejected && activeLine.sentDay === reservedDay) activeLine.sentToday = Math.max(0, activeLine.sentToday - 1);
+          if (failure.permanent) job.status = 'failed';
+          else if (failure.status === 429 && job.attempts < 3) { job.status = 'queued'; job.availableAt = new Date(completedAt.getTime() + (30000 * (2 ** (job.attempts - 1)))).toISOString(); }
+          else { job.status = rejected ? 'failed' : 'unknown'; job.error = rejected ? job.error : 'Nao foi possivel confirmar o envio. Confira no WhatsApp antes de repetir.'; }
+          audit(state, 'message.failed', { jobId: job.id, permanent: Boolean(failure.permanent), status: job.status });
+        }
+        completeFinishedCampaigns(state, completedAt.toISOString());
+      });
+      return true;
+    } finally { this.processing = false; }
   }
 
   recordWebhook(raw, event) {
@@ -388,6 +712,27 @@ export class BotService {
       state.webhookEvents.unshift({ id: eventId, at: nowIso(), event: clean(event?.event, 100), instance: clean(event?.instance, 100) });
       state.webhookEvents = state.webhookEvents.slice(0, 5000);
       audit(state, 'webhook.received', { eventId, event: clean(event?.event, 100) });
+      const eventName = String(event?.event || '').toLowerCase().replaceAll('_', '.');
+      if (eventName === 'connection.update') {
+        const line = state.instances.find(item => item.name === event.instance && !item.deletedAt);
+        const connectionState = event.data?.state;
+        if (line && !this.instanceDisconnects.has(line.name) && !this.instanceDeletes.has(line.name) && ['open', 'connected', 'close', 'connecting'].includes(connectionState)) {
+          line.state = connectionState; line.lastHealthAt = nowIso();
+          const phone = uniquePhones([String(event.data?.ownerJid || event.data?.number || '').split('@')[0].split(':')[0]])[0];
+          if (phone && ['open', 'connected'].includes(connectionState)) line.phoneNumber = phone;
+          this.instanceRefreshAt = 0;
+        }
+      }
+      if (eventName === 'messages.update') {
+        const statuses = { 2: 'sent', 3: 'delivered', 4: 'read', 5: 'read', SERVER_ACK: 'sent', DELIVERY_ACK: 'delivered', READ: 'read', PLAYED: 'read' };
+        const rank = { sent: 1, delivered: 2, read: 3 };
+        for (const item of (Array.isArray(event.data) ? event.data : [event.data])) {
+          const externalId = item?.key?.id || item?.keyId;
+          const status = statuses[item?.update?.status ?? item?.status];
+          if (!externalId || !status) continue;
+          for (const job of state.jobs) if (job.providerMessageId === externalId && state.instances.find(line => line.id === job.instanceId)?.name === event.instance && (!job.deliveryStatus || rank[status] > rank[job.deliveryStatus])) { job.deliveryStatus = status; job.deliveryUpdatedAt = nowIso(); }
+        }
+      }
       const inbound = normalizeInboundEvent(event);
       if (inbound && isOptOutMessage(inbound.body)) {
         if (!state.suppressedPhones.includes(inbound.phone)) state.suppressedPhones.push(inbound.phone);
@@ -400,6 +745,7 @@ export class BotService {
         }
         optOut = { phone: maskPhone(inbound.phone), leadsBlocked, jobsCancelled };
         audit(state, 'contact.opted-out', { phone: maskPhone(inbound.phone), leadsBlocked, jobsCancelled });
+        if (jobsCancelled) completeFinishedCampaigns(state, this.clock().toISOString());
       }
     });
     return { duplicate: false, optOut };

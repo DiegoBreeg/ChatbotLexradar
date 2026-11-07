@@ -1,0 +1,26 @@
+# Optional overlay; keep compose.vps.yaml usable with the existing SSH workflow.
+# Paths resolve relative to the first Compose file (deploy/compose.vps.yaml).
+services:
+  bot:
+    environment:
+      CONNECTOR_ACTIVATION_ENABLED: "true"
+  gateway:
+    image: caddy:2.11.7-alpine
+    restart: unless-stopped
+    depends_on:
+      bot: { condition: service_healthy }
+    environment:
+      BOT_PUBLIC_DOMAIN: ${BOT_PUBLIC_DOMAIN:?Set BOT_PUBLIC_DOMAIN to the DNS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./downloads:/srv/downloads:ro
+      - gateway_data:/data
+      - gateway_config:/config
+    networks: [internal]
+
+volumes:
+  gateway_data:
+  gateway_config:

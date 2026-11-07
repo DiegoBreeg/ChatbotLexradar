@@ -4,13 +4,13 @@
   "private": true,
   "description": "Modulo de automacao WhatsApp integrado ao LexRadar",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "bridge": "node src/bridge.js",
     "bridge:check": "node src/bridge.js --dry-run",
-    "test": "node --test",
+    "test": "node --test --test-concurrency=4 test/*.test.js",
     "check": "node --check src/server.js && node --check src/bridge.js && node --check client/connector-proxy.js"
   },
   "license": "UNLICENSED"

@@ -1,0 +1,97 @@
+# Transition gateway on the OLD VPS only. The environment must provide:
+# BOT_PUBLIC_DOMAIN=<old public hostname, without scheme or port>
+# BOT_TRANSITION_UPSTREAM_DOMAIN=<new public hostname, without scheme or port>
+# These names must differ; validate the new hostname/certificate before cutover.
+# This is a real reverse proxy: existing connectors deliberately refuse redirects.
+#
+# REQUIRED ON THE NEW GATEWAY, configured separately by the administrator:
+# In its existing global options, merge:
+#   servers {
+#       trusted_proxies static 179.236.244.195/32
+#       trusted_proxies_strict
+#       client_ip_headers X-Forwarded-For
+#   }
+# In EVERY public reverse_proxy handler there, keep X-Connector-Public forced to
+# 1 and set X-Connector-Client-IP to {client_ip}, replacing {remote_host}.
+# Trust only the verified old VPS egress IP above. Direct callers remain
+# untrusted, so spoofed X-Forwarded-For/X-Connector-Client-IP cannot choose the
+# application IP. Never trust all private/public ranges or accept that custom
+# header directly. Keep the new bot port private and its public route allowlist.
+# Without this change, clients behind this gateway share activation/login quotas
+# under the old VPS IP. Validate both proxy traffic and direct spoofing probes.
+
+{
+    admin off
+}
+
+(transition_upstream) {
+    reverse_proxy https://{$BOT_TRANSITION_UPSTREAM_DOMAIN} {
+        # Set Host and TLS SNI to the new site's name; certificate verification
+        # stays enabled. Authorization is intentionally preserved for API calls.
+        header_up Host {$BOT_TRANSITION_UPSTREAM_DOMAIN}
+        header_up X-Connector-Public 1
+        header_up X-Connector-Client-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto https
+        header_up X-Forwarded-Host {$BOT_PUBLIC_DOMAIN}
+        header_up -Forwarded
+        header_up -X-Real-IP
+        header_up -Cookie
+        transport http {
+            tls_server_name {$BOT_TRANSITION_UPSTREAM_DOMAIN}
+        }
+    }
+}
+
+{$BOT_PUBLIC_DOMAIN} {
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        Cache-Control "no-store"
+        X-Frame-Options DENY
+    }
+
+    # Preserve the existing exact download allowlist, not a directory listing.
+    @downloads {
+        method GET HEAD
+        path /downloads/LexRadar-Bot-Connector-1.0.0-beta.2.zip /downloads/LexRadar-Bot-Connector-1.0.0-beta.3.zip /downloads/LexRadar-Bot-Connector-1.0.0-beta.5.zip /downloads/LexRadar-Bot-Connector-1.0.0-beta.6.zip /downloads/SHA256SUMS
+    }
+    handle @downloads {
+        import transition_upstream
+    }
+
+    @activate {
+        method POST
+        path /connector/activate
+    }
+    handle @activate {
+        request_body {
+            max_size 8KB
+        }
+        request_header -Authorization
+        import transition_upstream
+    }
+
+    @panel {
+        method GET
+        path / /health
+    }
+    handle @panel {
+        import transition_upstream
+    }
+
+    @private path /api/connector /api/connector/* /webhooks /webhooks/*
+    handle @private {
+        respond "Not found" 404
+    }
+
+    @api path /api/*
+    handle @api {
+        import transition_upstream
+    }
+
+    # Evolution, its Manager and every unlisted path stay inaccessible here.
+    handle {
+        respond "Not found" 404
+    }
+}

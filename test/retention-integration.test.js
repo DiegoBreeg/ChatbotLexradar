@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { SQLiteStore } from '../src/infra/sqlite-store.js';
+import { AttendanceService } from '../src/services/attendance-service.js';
+import { ExpansionService } from '../src/services/expansion-service.js';
+import { RetentionService, RETENTION_CONFIRMATION } from '../src/services/retention-service.js';
+
+test('authorized fixture cleanup preserves metrics across restart and blocks webhook and campaign resurrection', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retention-integration-'));
+  const store = new SQLiteStore(dir); store.load();
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.update(state => {
+    state.instances.push({ id: 'line', name: 'chip1' });
+    state.leads.push({ id: 'lead', name: 'Ana', phones: ['5531999999999'], type: 'infraction' });
+    state.campaigns.push({ id: 'campaign', name: 'Remessa', status: 'completed', createdAt: '2026-11-04T12:00:00Z' });
+    state.jobs.push({ id: 'job', campaignId: 'campaign', leadId: 'lead', instanceId: 'line', phone: '5531999999999', status: 'sent', sentAt: '2026-11-04T12:01:00Z', providerMessageId: 'outbound', message: 'SEGREDO' });
+  });
+  const attendance = new AttendanceService({ store, evolution: {} });
+  attendance.syncDispatched();
+  const incoming = { event: 'MESSAGES_UPSERT', instance: 'chip1', data: { key: { id: 'reply', remoteJid: '5531999999999@s.whatsapp.net', fromMe: false }, messageTimestamp: Date.parse('2026-11-04T12:02:00Z') / 1000, message: { conversation: 'RESPOSTA SECRETA' } } };
+  await attendance.receive(incoming);
+  const expansion = new ExpansionService({ store, clock: () => new Date('2026-11-04T18:00:00Z') });
+  const before = expansion.dashboard().totals;
+  assert.equal(before.responded, 1);
+  const retention = new RetentionService({ store, enabled: true });
+  const plan = retention.preview({ from: '2026-11-04', to: '2026-11-04' }, { actorId: 'test-admin' });
+  await retention.confirm({ planId: plan.planId, scope: 'panel_only', confirmation: RETENTION_CONFIRMATION }, { actorId: 'test-admin' });
+  assert.equal(store.state.attendance.conversations[0].messages.length, 0);
+  assert.deepEqual(expansion.dashboard().totals, before);
+  attendance.syncDispatched(); await attendance.receive(incoming);
+  assert.equal(store.state.attendance.conversations[0].messages.length, 0);
+  assert.equal(attendance.list({ response: 'responded' }).length, 0);
+  assert.equal(attendance.listPage().pagination.total, 0);
+  assert.equal(attendance.conversationPage(store.state.attendance.conversations[0].id).responded, true);
+  assert.equal(store.state.attendance.conversations[0].historyRevision, 1);
+  store.close(); store.load();
+  const restoredAttendance = new AttendanceService({ store, evolution: {} });
+  restoredAttendance.syncDispatched(); await restoredAttendance.receive(incoming);
+  assert.equal(store.state.attendance.conversations[0].messages.length, 0);
+  assert.deepEqual(new ExpansionService({ store, clock: () => new Date('2026-11-04T18:00:00Z') }).dashboard().totals, before);
+  assert.equal(restoredAttendance.list().length, 0);
+  await restoredAttendance.receive({ ...incoming, data: { ...incoming.data, key: { ...incoming.data.key, id: 'new-reply' }, message: { conversation: 'Nova mensagem' } } });
+  assert.equal(restoredAttendance.list().length, 1);
+  assert.equal(store.state.attendance.conversations[0].messages.length, 1);
+  assert.equal(store.state.attendance.conversations[0].messages[0].externalId, 'new-reply');
+});
+
+test('purging a confirmed operator response retains its request idempotency protection', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'retention-idempotency-'));
+  const store = new SQLiteStore(dir); store.load();
+  t.after(() => { store.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  store.update(state => state.instances.push({ id: 'line', name: 'chip1', enabled: true, state: 'open' }));
+  let calls = 0;
+  const attendance = new AttendanceService({ store, attendanceEnabled: true, evolution: { async sendText() { calls++; return { key: { id: 'out' } }; } } });
+  await attendance.receive({ event: 'MESSAGES_UPSERT', instance: 'chip1', data: { key: { id: 'in', remoteJid: '5531999999999@s.whatsapp.net', fromMe: false }, message: { conversation: 'Oi' } } });
+  const id = attendance.list()[0].id;
+  const input = { text: 'Resposta', requestId: 'request-unique-1' };
+  await attendance.send(id, input);
+  const retention = new RetentionService({ store, enabled: true });
+  const plan = retention.preview({ from: '2020-01-01', to: '2040-01-01' }, { actorId: 'fixture' });
+  await retention.confirm({ planId: plan.planId, scope: 'panel_only', confirmation: RETENTION_CONFIRMATION }, { actorId: 'fixture' });
+  await assert.rejects(attendance.send(id, input), error => error.status === 410);
+  assert.equal(calls, 1);
+});

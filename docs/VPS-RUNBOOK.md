@@ -4,6 +4,11 @@
 
 A stack usa Docker Compose com Evolution API `v2.3.7`, PostgreSQL 15, Redis 7 e o bot. Nenhuma porta da aplicacao fica exposta publicamente durante a homologacao; o acesso ocorre por tunel SSH.
 
+Para o conector simplificado com codigo de ativacao, use o overlay HTTPS opcional
+e o procedimento de [CONNECTOR-ACTIVATION.md](CONNECTOR-ACTIVATION.md).
+Nesse modo, somente o gateway publica HTTP/HTTPS; Evolution e as portas do bot
+permanecem privadas. A stack base abaixo preserva o acesso anterior por SSH.
+
 ## Acesso local por tunel
 
 O comando abaixo usa a credencial administrativa de desenvolvimento e nao deve ser entregue ao cliente final. Para provisionar uma conta individual limitada exclusivamente ao painel, siga [CLIENT-TUNNEL-ACCESS.md](CLIENT-TUNNEL-ACCESS.md).

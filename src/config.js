@@ -23,24 +23,31 @@ function integer(name, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) {
 
 export function getConfig() {
   loadDotEnv();
+  // BRIDGE_MAX_LEADS is retained as a legacy per-request batch preference.
+  // It must never limit the total number of eligible records in the base.
+  const bridgeMaxLeads = integer('BRIDGE_MAX_LEADS', 10000, 1, 100000);
   return Object.freeze({
     host: process.env.HOST || '127.0.0.1',
     port: integer('PORT', 3100, 1, 65535),
     dataDir: path.resolve(process.env.BOT_DATA_DIR || './data'),
     adminToken: process.env.BOT_ADMIN_TOKEN || '',
     bridgeToken: process.env.BOT_BRIDGE_TOKEN || '',
+    activationEnabled: /^true$/i.test(process.env.CONNECTOR_ACTIVATION_ENABLED || 'false'),
     evolutionBaseUrl: String(process.env.EVOLUTION_BASE_URL || '').replace(/\/+$/, ''),
     evolutionApiKey: process.env.EVOLUTION_API_KEY || '',
     evolutionWebhookSecret: process.env.EVOLUTION_WEBHOOK_SECRET || '',
     evolutionWebhookUrl: process.env.EVOLUTION_WEBHOOK_URL || 'http://bot:3100/webhooks/evolution',
     dispatchEnabled: /^true$/i.test(process.env.DISPATCH_ENABLED || 'false'),
+    attendanceEnabled: /^true$/i.test(process.env.ATTENDANCE_ENABLED || 'false'),
     workerIntervalMs: integer('WORKER_INTERVAL_MS', 1000, 250, 60000),
     httpTimeoutMs: integer('HTTP_TIMEOUT_MS', 15000, 1000, 120000),
     lexradarStatePath: process.env.LEXRADAR_STATE_PATH ? path.resolve(process.env.LEXRADAR_STATE_PATH) : '',
     botRemoteUrl: String(process.env.BOT_REMOTE_URL || 'http://127.0.0.1:3100').replace(/\/+$/, ''),
     bridgeIntervalMs: integer('BRIDGE_INTERVAL_MS', 30000, 5000, 3600000),
-    bridgeMaxStateBytes: integer('BRIDGE_MAX_STATE_BYTES', 50 * 1024 * 1024, 1024, 250 * 1024 * 1024),
-    bridgeMaxLeads: integer('BRIDGE_MAX_LEADS', 10000, 1, 100000),
+    bridgeMaxStateBytes: integer('BRIDGE_MAX_STATE_BYTES', 250 * 1024 * 1024, 1024, 250 * 1024 * 1024),
+    bridgeMaxLeads,
+    bridgeBatchMaxLeads: integer('BRIDGE_BATCH_MAX_LEADS', Math.min(bridgeMaxLeads, 10000), 1, 10000),
+    bridgeBatchMaxBytes: integer('BRIDGE_BATCH_MAX_BYTES', 5 * 1024 * 1024 - 1024, 1024, 5 * 1024 * 1024 - 1),
     bridgeAllowRemote: /^true$/i.test(process.env.BRIDGE_ALLOW_REMOTE || 'false')
   });
 }

@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createHandler } from '../src/app.js';
+import { TeamAccessService } from '../src/services/team-access-service.js';
+
+test('only an authenticated administrator can preview or send a manual test through public HTTPS',async t=>{
+  const store={state:{},update(fn){fn(this.state);}};
+  const team=new TeamAccessService({store});
+  const credentials={username:'testadmin',password:'synthetic-password-2026',role:'admin'};
+  await team.createUser(credentials,{role:'root'});
+  await team.createUser({...credentials,username:'operator',role:'operator'},{role:'root'});
+  const calls=[];const testSend={preview:input=>{calls.push('preview');return input;},send:async(input,actor)=>{calls.push(actor);return {status:'sent'};},history:()=>[]};
+  const server=http.createServer(createHandler({service:{},team,testSend,config:{adminToken:'private-root-token',bridgeToken:'bridge-token'}}));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>server.close());
+  const origin=`http://127.0.0.1:${server.address().port}`;
+  const request=(path,token='',body={},method='POST',extra={})=>fetch(origin+path,{method,headers:{'content-type':'application/json',authorization:`Bearer ${token}`,'x-connector-public':'1',...extra},body:method==='GET'?undefined:JSON.stringify(body)});
+  assert.equal((await request('/api/test-messages/send')).status,401);
+  assert.equal((await request('/api/test-messages/send','private-root-token')).status,401);
+  assert.equal((await request('/api/test-messages/send','bridge-token')).status,401);
+  const login=await request('/api/team/login','',credentials);const admin=await login.json();
+  const operator=await(await request('/api/team/login','',{...credentials,username:'operator'})).json();
+  assert.equal((await request('/api/test-messages/send',operator.token)).status,401);
+  assert.equal(calls.length,0);
+  assert.equal((await request('/api/test-messages/preview',admin.token,{message:'synthetic'})).status,200);
+  assert.equal((await request('/api/test-messages/send',admin.token,{confirmed:true})).status,200);
+  assert.equal(calls[1],admin.principal.id);
+  assert.equal((await request('/api/test-messages',admin.token,{},'GET')).status,200);
+  assert.equal((await request('/api/test-messages/send',admin.token,{},'DELETE')).status,405);
+});

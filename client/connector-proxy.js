@@ -3,15 +3,20 @@ import http from 'node:http';
 
 const listenHost = '127.0.0.1';
 const listenPort = Number(process.env.CONNECTOR_PANEL_PORT || 3100);
-const upstream = new URL(process.env.CONNECTOR_UPSTREAM_URL || 'http://127.0.0.1:3199');
+const upstreamValue = process.env.CONNECTOR_UPSTREAM_URL || 'http://127.0.0.1:3199';
+const upstream = new URL(upstreamValue);
 const adminToken = process.env.BOT_ADMIN_TOKEN || '';
 const statusFile = process.env.CONNECTOR_STATUS_FILE || '';
 const connectorVersion = process.env.CONNECTOR_VERSION || 'development';
 const maxBodyBytes = 10 * 1024 * 1024;
 
 if (!adminToken) throw new Error('BOT_ADMIN_TOKEN nao foi fornecido ao proxy local.');
-if (!['127.0.0.1', 'localhost', '::1'].includes(upstream.hostname) || upstream.protocol !== 'http:') {
-  throw new Error('CONNECTOR_UPSTREAM_URL deve usar HTTP no loopback local.');
+const localHttp = upstream.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(upstream.hostname);
+if (upstream.protocol === 'https:' && process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+  throw new Error('A verificacao TLS nao pode ser desabilitada no conector.');
+}
+if ((!localHttp && upstream.protocol !== 'https:') || upstream.username || upstream.password || upstream.search || upstream.hash || upstream.pathname !== '/' || upstreamValue.includes('?') || upstreamValue.includes('#')) {
+  throw new Error('CONNECTOR_UPSTREAM_URL deve ser uma origem HTTPS ou HTTP no loopback local.');
 }
 
 const hopByHop = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
@@ -36,10 +41,11 @@ function readBody(request) {
 
 function safeStatus() {
   let stored = {};
-  try { if (statusFile) stored = JSON.parse(fs.readFileSync(statusFile, 'utf8')); } catch {}
+  try { if (statusFile) stored = JSON.parse(fs.readFileSync(statusFile, 'utf8').replace(/^\uFEFF/, '')); } catch {}
+  const fresh = !stored.connectionCheckedAt || Date.now() - Date.parse(stored.connectionCheckedAt) < 15000;
   return {
-    ready: stored.tunnelConnected === true,
-    tunnelConnected: stored.tunnelConnected === true,
+    ready: stored.tunnelConnected === true && fresh,
+    tunnelConnected: stored.tunnelConnected === true && fresh,
     lexradarDetected: stored.lexradarDetected === true,
     lastSyncAt: stored.lastSyncAt || null,
     eligibleCount: Number.isFinite(Number(stored.eligibleCount)) ? Number(stored.eligibleCount) : null,
@@ -53,6 +59,12 @@ const server = http.createServer(async (request, response) => {
     if (!['127.0.0.1:' + listenPort, 'localhost:' + listenPort].includes(host)) {
       response.writeHead(400, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       response.end(JSON.stringify({ error: 'Host local invalido.' }));
+      return;
+    }
+    const origin = request.headers.origin;
+    if ((origin && !['http://127.0.0.1:' + listenPort, 'http://localhost:' + listenPort].includes(origin)) || request.headers['sec-fetch-site'] === 'cross-site') {
+      response.writeHead(403, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      response.end(JSON.stringify({ error: 'Origem de requisicao invalida.' }));
       return;
     }
     if (request.url === '/connector/status') {
@@ -71,14 +83,23 @@ const server = http.createServer(async (request, response) => {
       response.end(JSON.stringify({ error: 'Destino de proxy invalido.' }));
       return;
     }
+    if (!['/', '/health'].includes(destination.pathname) && !destination.pathname.startsWith('/api/')) {
+      response.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      response.end(JSON.stringify({ error: 'Rota indisponivel no conector.' }));
+      return;
+    }
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) {
-      if (!hopByHop.has(name.toLowerCase()) && name.toLowerCase() !== 'host' && value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
+      if (!hopByHop.has(name.toLowerCase()) && !['host', 'authorization', 'cookie'].includes(name.toLowerCase()) && value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
     }
     if (destination.pathname.startsWith('/api/')) headers.set('authorization', 'Bearer ' + adminToken);
     const method = request.method || 'GET';
     const body = ['GET', 'HEAD'].includes(method) ? undefined : await readBody(request);
     const upstreamResponse = await fetch(destination, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(30000) });
+    if (upstreamResponse.status >= 300 && upstreamResponse.status < 400) {
+      await upstreamResponse.body?.cancel();
+      throw new Error('Redirecionamento remoto recusado.');
+    }
     const outputHeaders = {};
     upstreamResponse.headers.forEach((value, name) => {
       if (!hopByHop.has(name.toLowerCase()) && !['content-length', 'content-encoding'].includes(name.toLowerCase())) outputHeaders[name] = value;

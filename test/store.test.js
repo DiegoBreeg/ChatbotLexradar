@@ -15,3 +15,13 @@ test('persiste estado com troca atomica', () => {
     assert.equal(fs.existsSync(`${restored.file}.tmp`), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('mutacao rejeitada restaura memoria e disco', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lexbot-rollback-'));
+  try {
+    const store = new JsonStore(root); store.load();
+    assert.throws(() => store.update(state => { state.leads.push({ id: 'invalid' }); throw new Error('rejeitado'); }), /rejeitado/);
+    assert.equal(store.state.leads.length, 0);
+    const restored = new JsonStore(root); restored.load(); assert.equal(restored.state.leads.length, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

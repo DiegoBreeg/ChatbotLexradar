@@ -13,16 +13,22 @@
     .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}.metric{background:#0a1626;border:1px solid var(--line);border-radius:10px;padding:14px}.metric strong{display:block;font-size:21px;margin-top:4px}
     .pill{display:inline-flex;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:750;background:#23334a}.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
     .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:850px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:12px 8px;vertical-align:middle}th{color:var(--muted);font-size:12px;text-transform:uppercase}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:7px 9px;font-size:12px}.limit{min-width:0;width:82px}
-    #notice{min-height:22px;margin:8px 0;color:var(--muted)}#notice.error{color:var(--bad)}#notice.success{color:var(--ok)}#qrWrap{display:none;margin-top:16px}#qr{max-width:330px;width:100%;background:white;border-radius:10px;padding:8px}
+    #notice{min-height:22px;margin:8px 0;color:var(--muted)}#notice:empty{display:none}#notice.error{color:var(--bad)}#notice.success{color:var(--ok)}#qrWrap{display:none;margin-top:16px}#qr{max-width:330px;width:100%;background:white;border-radius:10px;padding:8px}
     .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}.preview{white-space:pre-wrap;min-height:90px;background:#07111f;border:1px solid var(--line);border-radius:10px;padding:14px}.lead-detail{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:#0a1626}.checkbox{min-width:0;width:18px;height:18px}.compact{font-size:13px}.spacer{margin-top:14px}
     .status-banner{display:flex;justify-content:space-between;gap:18px;align-items:center;background:#0a1626;border:1px solid var(--line);border-radius:12px;padding:16px}.status-banner strong{display:block;font-size:17px}.status-copy{margin-top:4px}.steps{counter-reset:step;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:14px}.step{position:relative;padding:13px 13px 13px 47px;background:#0a1626;border:1px solid var(--line);border-radius:10px}.step:before{counter-increment:step;content:counter(step);position:absolute;left:13px;top:13px;width:24px;height:24px;display:grid;place-items:center;border-radius:999px;background:#1d3855;font-weight:800}.step.done:before{content:'\2713';background:#065f46}.step strong{display:block}.diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:14px}.diagnostic{padding:10px 12px;border:1px solid var(--line);border-radius:9px}.diagnostic span{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}.hidden{display:none!important}.auth-help{padding:12px;background:#3b2c08;border:1px solid #735b13;border-radius:9px;color:#fde68a}.metric small{display:block;margin-top:4px}.safe-note{border-left:3px solid var(--brand);padding-left:10px}
+    .conversation-item{display:block;width:100%;text-align:left;margin-bottom:8px}.chat-message{max-width:85%;padding:10px 13px;margin:8px 0;background:#17263a;border-radius:10px;overflow-wrap:anywhere}.chat-message.outbound{margin-left:auto;background:#075e54}.chat-message small{display:block;color:var(--muted);margin-top:5px}#conversationMessages{height:360px;overflow:auto}#conversationList{max-height:540px;overflow:auto}
+    .inbox{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px}@media(max-width:750px){.inbox{grid-template-columns:1fr}#conversationList{max-height:220px}}
+    :root{--bg:#080f1f;--card:#0f1b30;--line:#263d59;--muted:#91a4c0;--brand:#2868f6}
+    body{font-size:14px}.sidebar{position:fixed;inset:0 auto 0 0;width:228px;padding:24px 18px;background:#0b1730;border-right:1px solid #1b2e49;display:flex;flex-direction:column;z-index:10}.brand{display:flex;gap:12px;align-items:center;font-size:25px;font-weight:800;letter-spacing:.3px}.brand-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:var(--brand);font-size:20px}.sidebar-label{margin:42px 10px 20px;font-size:11px;color:var(--muted);font-weight:750;letter-spacing:.7px}.navigation{display:grid;gap:9px}.navigation button{background:transparent;border:0;text-align:left;color:#afbdd3;padding:15px;display:flex;align-items:center;gap:13px;font-weight:500}.navigation button[aria-current="page"]{background:#17478f;color:#fff;font-weight:750}.nav-icon{width:21px;text-align:center;font-size:19px}.sidebar-footer{margin-top:auto;border-top:1px solid var(--line);padding:20px 8px 0;color:var(--muted);font-size:11px}.workspace{max-width:1800px;margin-left:228px;padding:32px 36px 70px}.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:26px}.page-heading h1{font-size:34px;letter-spacing:-.5px}.page-heading p{margin:8px 0;color:var(--muted)}.area-hidden{display:none!important}.card{padding:22px;margin:18px 0;background:var(--card)}button{background:var(--brand)}button.secondary{background:#192c47}input,select,textarea{background:#091426;border-color:#304969;min-width:0}input,select{max-width:100%}.filter-bar{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}.filter-bar .field{flex:1;min-width:145px}.filter-bar button{padding:12px 20px}.summary.commercial{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.commercial .metric{padding:22px;background:var(--card);min-height:142px;border-radius:14px}.commercial .metric span{font-size:11px;text-transform:uppercase;letter-spacing:.4px;font-weight:750}.commercial .metric strong{font-size:33px;color:var(--brand);margin:17px 0 10px;line-height:1}.commercial .metric:nth-child(2) strong{color:var(--ok)}.commercial .metric:nth-child(3) strong{color:var(--warn)}.commercial .metric:nth-child(4) strong{color:#f7798b}.chart-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:20px}.chart-card{margin:0;min-width:0}.bar-chart{height:265px;display:flex;gap:9px;align-items:stretch;padding-top:20px}.chart-column{display:flex;flex:1;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px;min-width:0}.chart-bar{display:block;background:var(--brand);width:100%;max-width:36px;border-radius:6px 6px 0 0;min-height:2px}.chart-label{font-size:10px;color:var(--muted);white-space:nowrap}.distribution-row{margin:24px 0}.distribution-line{display:flex;justify-content:space-between;margin-bottom:10px}.distribution-track,.progress-track{height:12px;border-radius:20px;background:#1b304c;overflow:hidden}.distribution-fill,.progress-fill{display:block;height:100%;background:var(--brand);border-radius:20px}.temperature-hot{color:#fb7185}.temperature-warm{color:var(--warn)}.temperature-cold{color:#6b9dff}.temperature-unclassified{color:var(--muted)}.progress-copy{display:block;color:var(--muted);margin-top:7px;font-size:12px}.pagination{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-top:18px}.pagination button{padding:8px 12px}.page-status{min-height:20px;color:var(--muted)}.detail-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.context-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:18px 0}.context-list dt{font-size:11px;color:var(--muted);text-transform:uppercase}.context-list dd{margin:6px 0 0;overflow-wrap:anywhere}.inbox{grid-template-columns:260px minmax(0,1fr) 220px}.lead-context{background:#091426;border:1px solid var(--line);border-radius:12px;padding:18px}.lead-context .context-list{grid-template-columns:1fr}.chat-message.outbound{background:#245fe4}.conversation-item{border-color:transparent}.conversation-item.active{border-color:#3378ff;background:#173c71}.conversation-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.conversation-filters button{font-size:11px;padding:7px 10px}.conversation-filters button[aria-pressed="true"]{background:var(--brand)}#conversationMessages{height:380px}#attendanceText{min-height:65px}.access-card{padding:12px 18px}.access-card h2{font-size:15px}.access-card input{max-width:230px}.access-card p{font-size:12px}.subtle-details>summary{cursor:pointer;font-weight:700;color:#d0def3}.subtle-details[open]>summary{margin-bottom:18px}.header-status{display:flex;flex-direction:column;align-items:flex-end;gap:10px}.header-status button{padding:8px 12px;font-size:12px}a{color:#82adff}.state-error{color:var(--bad)}.table-wrap table{font-size:13px}th{background:#172b46}tbody tr:last-child td{border-bottom:0}.count-caption{margin:0 0 12px;color:var(--muted);font-size:12px}.identity-subtitle{display:block;font-size:11px;color:var(--muted);margin-top:4px}
+    @media(max-width:1250px){.workspace{padding:26px 24px}.inbox{grid-template-columns:245px minmax(0,1fr)}.lead-context{grid-column:1/-1}.lead-context .context-list{grid-template-columns:repeat(3,minmax(0,1fr))}.commercial .metric{padding:18px}.commercial .metric strong{font-size:28px}}@media(max-width:900px){.sidebar{width:185px;padding:20px 12px}.brand{font-size:21px}.workspace{margin-left:185px;padding:24px 18px}.summary.commercial{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-layout{grid-template-columns:1fr}.page-heading h1{font-size:28px}.navigation button{padding:13px 10px}}
+    @media(max-width:650px){.sidebar{position:sticky;top:0;width:auto;height:auto;padding:10px 12px;gap:10px}.brand{font-size:17px}.brand-icon{width:30px;height:30px;font-size:14px;border-radius:8px}.sidebar-label,.sidebar-footer{display:none}.navigation{display:flex;gap:4px;justify-content:space-between}.navigation button{padding:8px 5px;font-size:10px;flex-direction:column;gap:4px}.nav-icon{font-size:15px}.workspace{margin:0;padding:20px 12px 45px}.page-heading{margin-bottom:16px}.page-heading h1{font-size:26px}.card{padding:16px}.summary.commercial{gap:10px}.commercial .metric{padding:15px;min-height:120px}.commercial .metric strong{font-size:26px}.inbox{grid-template-columns:1fr}.lead-context .context-list{grid-template-columns:repeat(2,minmax(0,1fr))}.page-heading p{font-size:12px}.header-status{max-width:130px}.filter-bar .field{min-width:120px}.bar-chart{gap:5px}.chart-label{font-size:8px}}
   </style>
 </head>
-<body><main>
-  <h1>LexRadar · Bot WhatsApp</h1>
-  <p class="muted">Painel de homologação, revisão de leads e preparação de campanhas. O envio depende da aprovação e do worker habilitado.</p>
+<body><aside class="sidebar" aria-label="Navegação principal"><div class="brand"><span class="brand-icon">LR</span>LexRadar</div><div class="sidebar-label">CENTRAL DE EXPANSÃO</div><nav class="navigation"><button id="navDashboard" data-nav="dashboard" aria-current="page"><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</button><button id="navRemittances" data-nav="remittances"><span class="nav-icon" aria-hidden="true">▤</span>Remessas</button><button id="navAttendance" data-nav="attendance"><span class="nav-icon" aria-hidden="true">▣</span>Atendimento</button><button id="navLeads" data-nav="leads"><span class="nav-icon" aria-hidden="true">◉</span>Leads</button><button id="navSettings" data-nav="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Configurações</button></nav><div class="sidebar-footer">LEXRADAR · CENTRAL DE EXPANSÃO</div></aside><main class="workspace">
+  <header class="page-heading"><div><h1 id="pageTitle">Visão geral</h1><p id="pageDescription">Indicadores para acompanhar os envios e as respostas da operação.</p></div><div class="header-status"><span id="globalStatus" class="pill warn">Aguardando acesso</span><div class="toolbar"><button id="pageRefresh" class="secondary">Atualizar dados</button><button id="teamAccessToggle" class="secondary" aria-controls="teamLogin" aria-expanded="true">Acesso da equipe</button></div></div></header>
+  <section class="card access-card" id="teamLogin"><details class="subtle-details" id="teamAccessDetails" open><summary>Acesso da equipe</summary><p class="muted"><span id="teamAccessHint">Entre com seu usuário individual.</span> <a id="teamAccessOnline" href="/">Acesso da equipe pela internet</a></p><div class="toolbar"><input id="teamUsername" autocomplete="username" placeholder="Usuário" aria-label="Usuário"><input id="teamPassword" type="password" autocomplete="current-password" placeholder="Senha" aria-label="Senha"><button id="teamLoginButton">Entrar</button><button id="teamLogout" class="secondary hidden">Sair</button></div><fieldset id="teamAccount" class="spacer hidden" disabled style="border:1px solid var(--line);border-radius:10px;padding:16px"><legend>Meu acesso</legend><p class="muted">Altere seu usuário ou sua senha. Ao salvar, todas as sessões desta conta serão encerradas e você precisará entrar novamente.</p><div class="grid"><label class="field">Usuário<input id="accountUsername" autocomplete="username" maxlength="80"></label><label class="field">Senha atual<input id="accountCurrentPassword" type="password" autocomplete="current-password" maxlength="256"></label><label class="field">Nova senha · opcional<input id="accountNewPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="Deixe vazio para manter a senha"></label><label class="field">Confirmar nova senha<input id="accountConfirmPassword" type="password" autocomplete="new-password" maxlength="256"></label></div><p class="muted compact">O usuário deve ter de 3 a 80 caracteres: letras, números, ponto, hífen, sublinhado ou @. A nova senha precisa ter de 12 a 256 caracteres.</p><button id="saveTeamAccount" class="spacer" type="button">Salvar meu acesso</button><p id="teamAccountNotice" role="status" aria-live="polite"></p></fieldset><p id="teamLoginNotice" role="status"></p></details></section>
 
-  <section class="card" aria-labelledby="homologationTitle">
+  <section class="card area-hidden" data-area="settings" data-admin-only="true" aria-labelledby="homologationTitle">
     <div class="status-banner">
       <div>
         <strong id="homologationTitle">Ambiente de homologação</strong>
@@ -40,7 +46,7 @@
     <p class="muted compact safe-note">Este diagnóstico não exibe token, chave SSH, telefone completo, CPF, placa ou outros dados sensíveis.</p>
   </section>
 
-  <section class="card">
+  <section class="card access-card area-hidden" id="adminAccess" data-area="settings" data-root-only="true"><details class="subtle-details" id="adminAccessDetails" open><summary>Acesso administrativo e conexão</summary>
     <div class="toolbar" id="authControls">
       <label>Token administrativo <input id="token" type="password" autocomplete="off"></label>
       <button id="load">Atualizar painel</button>
@@ -53,26 +59,44 @@
     </div>
     <p id="tokenPrivacy" class="muted">O token permanece somente na memória desta aba e não é salvo.</p>
     <p id="authHelp" class="auth-help">Para começar, cole o token administrativo fornecido para esta homologação e clique em “Atualizar painel”.</p>
-    <div id="notice" role="status" aria-live="polite"></div>
+  </details></section><div id="notice" role="status" aria-live="polite"></div>
+
+  <section data-area="dashboard" id="dashboardArea">
+    <div class="card filter-bar"><label class="field">Período<select id="dashboardPeriod"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option></select></label><label class="field">Temperatura<select id="dashboardTemperature"><option value="">Todas</option><option value="cold">Frio</option><option value="warm">Morno</option><option value="hot">Quente</option><option value="unclassified">Não classificado</option></select></label><button id="dashboardApply">Aplicar filtros</button></div>
+    <p id="dashboardNotice" class="page-status" role="status">Entre ou atualize o painel para consultar os indicadores.</p><div id="dashboardMetrics" class="summary commercial"></div>
+    <div class="chart-layout spacer"><div class="card chart-card"><h2>Respostas ao longo do período</h2><p class="count-caption">Respostas agrupadas pela data do primeiro envio a cada contato no período.</p><div id="responseChart" class="empty">Nenhum dado carregado.</div></div><div class="card chart-card"><h2>Distribuição de leads</h2><div id="temperatureDistribution" class="empty">Nenhum dado carregado.</div><p class="muted compact">A temperatura depende de uma regra de classificação aprovada. Dados sem classificação ficam identificados.</p></div></div>
   </section>
 
-  <section class="summary" id="summary"></section>
+  <section data-area="remittances" class="area-hidden" id="remittancesArea">
+    <div class="card filter-bar"><label class="field">Data de envio<input id="remittanceDate" type="date"></label><label class="field">Tipo<select id="remittanceType"><option value="">Todos os tipos</option><option value="infraction">Multa / recurso</option><option value="process">Processo</option></select></label><label class="field">Situação<select id="remittanceStatus"><option value="">Todas as situações</option><option value="sending">Enviando</option><option value="completed">Concluída</option><option value="paused">Pausada</option><option value="waiting">Aguardando linha / horário</option><option value="attention">Precisa de conferência</option><option value="draft">Em preparação</option></select></label><label class="field">Origem / arquivo<input id="remittanceSource" placeholder="Buscar origem disponível"></label><button id="remittancesApply">Aplicar filtros</button></div>
+    <p id="remittancesNotice" class="page-status" role="status">Consulte remessas com movimentação no período; os totais e o progresso consideram a remessa inteira.</p><div id="remittancesMetrics" class="summary commercial"></div><div class="card"><h2>Histórico de remessas</h2><div id="remittanceList" class="empty">Nenhuma remessa carregada.</div><div class="pagination"><button id="remittancesPrevious" class="secondary" disabled>Anterior</button><span id="remittancesPage"></span><button id="remittancesNext" class="secondary" disabled>Próxima</button></div></div>
+    <div class="card hidden" id="remittanceDetail"><div class="detail-heading"><h2 id="remittanceDetailTitle">Detalhes da remessa</h2><button id="closeRemittanceDetail" class="secondary">Fechar detalhes</button></div><div id="remittanceContext"></div><div id="remittanceRecipients" class="empty"></div><div class="pagination"><button id="recipientsPrevious" class="secondary" disabled>Anterior</button><span id="recipientsPage"></span><button id="recipientsNext" class="secondary" disabled>Próxima</button></div></div>
+  </section>
 
-  <section class="card">
+  <section data-area="leads" class="area-hidden" id="expansionLeadsArea"><div class="card filter-bar"><label class="field">Buscar lead<input id="leadSearch" placeholder="Nome, placa, telefone ou processo"></label><label class="field">Temperatura<select id="leadTemperature"><option value="">Todas</option><option value="cold">Frio</option><option value="warm">Morno</option><option value="hot">Quente</option><option value="unclassified">Não classificado</option></select></label><label class="field">Período<select id="leadPeriod"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="all">Todo o histórico</option></select></label><label class="field">Origem / arquivo<input id="leadSource" placeholder="Buscar origem disponível"></label><button id="expansionLeadsApply">Filtrar</button></div><p id="expansionLeadsNotice" class="page-status" role="status">Consulte os contatos abordados nas remessas.</p><div id="expansionLeadsMetrics" class="summary commercial"></div><div class="card"><h2>Leads abordados</h2><p class="count-caption">A data corresponde ao envio. O último retorno indica se o cliente respondeu.</p><div id="expansionLeads" class="empty">Nenhum lead carregado.</div><div class="pagination"><button id="expansionLeadsPrevious" class="secondary" disabled>Anterior</button><span id="expansionLeadsPage"></span><button id="expansionLeadsNext" class="secondary" disabled>Próxima</button></div></div></section>
+
+  <section class="summary area-hidden" id="summary" data-area="settings" data-admin-only="true"></section>
+
+  <section class="card area-hidden" data-area="settings" data-admin-only="true">
     <h2>Linhas do WhatsApp</h2>
     <div class="toolbar">
       <input id="instanceName" placeholder="nome-da-nova-linha" maxlength="60">
       <button id="createInstance">Adicionar linha</button>
+      <button id="checkConnections" class="secondary" type="button">Verificar conexões</button>
     </div>
-    <div id="qrWrap"><p><strong>Escaneie imediatamente:</strong></p><img id="qr" alt="QR Code da linha"></div>
+    <div id="qrWrap"><p><strong id="qrCaption">Escaneie o QR Code da linha:</strong></p><img id="qr" alt="QR Code da linha"></div>
     <div class="table-wrap"><div id="instances" class="empty">Informe o token e atualize o painel.</div></div>
   </section>
 
-  <section class="card">
-    <h2>Leads do LexRadar</h2>
+  <section class="card area-hidden" data-area="leads" data-admin-only="true">
+    <h2>Revisar contatos para a próxima remessa</h2><p class="muted">Filtre o arquivo e selecione os contatos antes de preparar a remessa. A seleção permanece ao abrir Remessas.</p>
+    <label class="field">Filtrar por arquivo<select id="sourceFileFilter"><option value="">Todos os arquivos</option></select></label>
+    <label class="field">Filtrar por código de infração<select id="infractionFilter"><option value="">Todas as infrações</option></select></label>
     <div class="toolbar">
-      <button id="selectAll" class="secondary">Selecionar visíveis</button>
+      <button id="selectAll" class="secondary">Selecionar página atual</button>
+      <button id="selectFiltered" class="secondary">Selecionar todos do filtro</button>
       <button id="clearSelection" class="secondary">Limpar seleção</button>
+      <button id="refreshReviewSelection" class="secondary">Atualizar seleção</button>
       <input id="permissionReason" placeholder="Motivo da revisão" maxlength="500">
       <button id="approveLeads">Aprovar</button>
       <button id="reviewLeads" class="warn">Voltar para revisão</button>
@@ -81,42 +105,156 @@
     <p id="selectionInfo" class="muted">Nenhum lead selecionado.</p>
     <div id="leadDetail" class="lead-detail muted">Selecione um lead para revisar os dados e gerar a prévia.</div>
     <div class="table-wrap"><div id="leads" class="empty">Nenhum lead carregado.</div></div>
+    <div class="pagination"><button id="reviewPrevious" class="secondary" disabled>Anterior</button><span id="reviewPage"></span><button id="reviewNext" class="secondary" disabled>Próxima</button></div><p id="reviewNotice" class="page-status" role="status">A revisão carrega uma página por vez. A seleção de todos do filtro inclui as outras páginas.</p>
   </section>
 
-  <section class="card">
-    <h2>Mensagem e campanha</h2>
+  <section class="card area-hidden" data-area="remittances" data-admin-only="true" id="testSendSection">
+    <h2>Enviar teste para meu número</h2>
+    <p class="muted">Confira a mensagem no WhatsApp de um número da sua equipe antes de abordar clientes. O teste envia somente para o número informado abaixo.</p>
+    <fieldset id="testSendControls" style="border:0;padding:0;margin:0"><div class="grid">
+      <label class="field">Modelo para testar<select id="testModel"><option value="">Escrever minha mensagem</option></select></label>
+      <label class="field">Nome do atendente na mensagem<input id="testSenderName" maxlength="80" placeholder="Ex.: Edmilson"></label>
+      <label class="field">Buscar contato para preencher os dados<input id="testContactSearch" maxlength="120" placeholder="Nome ou placa · opcional"><button id="searchTestContacts" type="button" class="secondary">Buscar contato</button></label>
+      <label class="field">Contato usado somente para preencher o texto<select id="testLead"><option value="">Escolha um modelo ou busque um contato</option></select><span class="muted compact">Os dados deste contato preenchem as variáveis. Quem recebe o teste é o seu número, informado abaixo.</span></label>
+      <label class="field">Linha que enviará o teste<select id="testInstance" aria-label="Linha do teste"></select></label>
+      <label class="field">Seu número para receber o teste<input id="testPhone" type="tel" inputmode="tel" maxlength="25" placeholder="DDD e número do WhatsApp" autocomplete="off"></label>
+      <label class="field full">Mensagem do teste<textarea id="testMessage" maxlength="4096" placeholder="Escolha um modelo ou escreva uma mensagem. Ao conferir, as variáveis serão preenchidas com os dados do contato escolhido."></textarea></label>
+    </div><div class="toolbar spacer"><button id="copyTestPreview" type="button" class="secondary">Copiar prévia da remessa</button><button id="previewTestSend" type="button" class="secondary">Conferir teste</button></div></fieldset>
+    <div id="testSendPreview" class="preview muted spacer" role="status">Preencha o número e a mensagem e clique em Conferir teste.</div>
+    <div class="toolbar spacer"><button id="sendTestMessage" type="button" disabled>Enviar uma mensagem de teste</button><button id="newTestMessage" type="button" class="secondary">Novo teste</button></div>
+    <p id="testSendNotice" class="page-status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card area-hidden" data-area="remittances" data-admin-only="true">
+    <h2>Modelos de mensagem</h2>
+    <div class="toolbar"><label class="field">Nome da empresa<input id="companyName" maxlength="120"></label><button id="saveCompany" class="secondary">Salvar empresa</button></div>
+    <p class="muted">Salve o texto completo e escolha um modelo para cada remessa. As variáveis serão preenchidas com os dados disponíveis de cada contato. O nome do modelo não define a temperatura do lead.</p>
+    <div class="grid">
+      <label class="field">Modelo para editar<select id="modelEditor"></select></label>
+      <label class="field">Nome do modelo<input id="modelName" maxlength="120"></label>
+      <label class="field">Tipo<select id="modelType"><option value="infraction">Multa</option><option value="process">Processo administrativo</option></select></label>
+      <label class="field full">Texto completo<textarea id="modelText" maxlength="4096" placeholder="Escreva o texto e insira as variáveis abaixo."></textarea></label>
+    </div>
+    <div id="variableButtons" class="toolbar spacer" aria-label="Inserir variável no texto"></div>
+    <p class="muted compact">As variáveis têm o formato {{nome}}. Se um dado necessário estiver ausente, a prévia informará o que falta. Editar um modelo não altera mensagens já enviadas ou campanhas já preparadas.</p>
+    <div class="toolbar"><button id="saveModel">Salvar modelo</button><button id="newModel" class="secondary">Adicionar modelo</button><button id="deleteModel" class="danger">Excluir modelo</button></div>
+    <p id="modelNotice" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card area-hidden" data-area="remittances" data-admin-only="true">
+    <h2>Preparar remessa</h2><p class="muted">Selecione os contatos em Leads, escolha o modelo salvo e confira a prévia antes de ativar.</p>
     <div class="grid">
       <label class="field">Nome da campanha<input id="campaignName" maxlength="120" placeholder="Ex.: Multas outubro"></label>
       <label class="field">Nome do atendente<input id="senderName" maxlength="80" placeholder="Nome que substituirá XX"></label>
+      <label class="field">Modelo da campanha<select id="campaignModel"></select></label>
       <label class="field">Linha principal<select id="primaryInstance"></select></label>
-      <label class="field">Contingência<select id="fallbackInstances" multiple size="3"></select></label>
+      <label class="field">Outras linhas do rodízio / contingência<select id="fallbackInstances" multiple size="3"></select><button id="selectCampaignLines" class="secondary" type="button">Selecionar todas</button><span class="muted compact">Escolha as linhas que participarão desta remessa além da principal.</span></label>
       <label class="field">Failover<select id="failoverMode"><option value="manual">Manual</option><option value="automatic">Automático</option></select></label>
+      <label class="field">Distribuição<select id="routingMode"><option value="round_robin">Rodízio entre linhas de disparo</option><option value="primary">Linha principal</option></select></label>
       <label class="field">Intervalo mínimo (segundos)<input id="minDelay" type="number" min="1" max="86400" value="30"></label>
       <label class="field">Intervalo máximo (segundos)<input id="maxDelay" type="number" min="1" max="86400" value="90"></label>
       <label class="field">Janela de envio<select id="scheduleEnabled"><option value="true">Segunda a sexta</option><option value="false">Sem restrição de horário</option></select></label>
       <label class="field">Início da janela<input id="scheduleStart" type="time" value="09:00"></label>
       <label class="field">Fim da janela<input id="scheduleEnd" type="time" value="18:00"></label>
-      <label class="field full">Continuação da mensagem<textarea id="continuation" maxlength="3500" placeholder="Texto exibido depois da abertura obrigatória"></textarea></label>
     </div>
-    <p class="muted compact">Abertura fixa: Olá {PRIMEIRO NOME}, meu nome é {ATENDENTE}. Identificamos através do Diário Oficial a multa {DESCRIÇÃO DA MULTA}.</p>
+    <p class="muted compact">A prévia e a campanha usam o modelo salvo. Salve as alterações antes de gerar a prévia. Novas campanhas usam o texto atualizado; campanhas existentes preservam o texto revisado.</p>
     <div class="toolbar spacer">
       <button id="previewMessage" class="secondary">Gerar prévia do lead selecionado</button>
       <button id="createCampaign">Criar campanha em rascunho</button>
     </div>
     <h3 class="spacer">Prévia</h3>
-    <div id="messagePreview" class="preview muted">Selecione exatamente um lead e clique em “Gerar prévia”.</div>
+    <div id="messagePreview" class="preview muted" role="status" aria-live="polite">Selecione exatamente um lead e clique em “Gerar prévia”.</div>
   </section>
 
-  <section class="card">
+  <section class="card area-hidden" data-area="remittances" data-admin-only="true">
     <h2>Campanhas e roteamento</h2>
     <p class="muted">A ativação cria a fila somente para os leads selecionados e aprovados.</p>
     <div id="campaigns" class="empty">Nenhuma informação carregada.</div>
   </section>
+  <section class="card area-hidden" data-area="attendance" id="attendanceArea">
+    <h2 id="attendanceTitle">Central de atendimento</h2>
+    <p class="muted">Escolha uma conversa para responder pelo mesmo número que recebeu a mensagem.</p>
+    <div class="toolbar"><input id="conversationSearch" placeholder="Buscar nome, placa ou telefone"><select id="conversationLine"><option value="">Todas as linhas</option></select><button id="attendanceRefresh" class="secondary">Atualizar conversas</button></div><div class="conversation-filters spacer" id="conversationResponseFilters"><button id="conversationsAll" class="secondary" data-response="all" aria-pressed="true">Todas</button><button id="conversationsResponded" class="secondary" data-response="responded" aria-pressed="false">Responderam</button><button id="conversationsUnanswered" class="secondary" data-response="unanswered" aria-pressed="false">Sem resposta</button><span id="conversationUnread" class="muted compact"></span></div>
+    <details class="spacer"><summary>Novo atendimento ou suporte</summary><div class="toolbar spacer"><select id="newConversationLine" aria-label="Linha do novo atendimento"></select><input id="newConversationName" placeholder="Nome do cliente" maxlength="120"><input id="newConversationPhone" placeholder="Telefone com país e DDD" maxlength="20"><button id="newConversation">Abrir conversa</button></div><p class="muted compact">Abre o contato no painel. Nenhuma mensagem é enviada até você clicar em enviar.</p></details>
+    <p id="attendanceNotice" role="status" aria-live="polite"></p>
+    <div class="inbox spacer"><div><div id="conversationList" class="empty">Atualize o painel para consultar as conversas.</div><div class="pagination" style="flex-wrap:wrap;justify-content:flex-start"><button id="attendancePrevious" class="secondary" disabled>Anterior</button><button id="attendanceNext" class="secondary" disabled>Próxima</button><span id="attendancePage" class="muted compact"></span></div></div><div>
+      <h3 id="conversationTitle">Selecione uma conversa</h3><p id="conversationOrigin" class="muted"></p><div class="toolbar"><button id="claimConversation" class="secondary">Assumir atendimento</button><button id="releaseConversation" class="secondary">Liberar atendimento</button><span id="conversationAssignment" class="muted compact"></span></div><button id="olderConversationMessages" class="secondary spacer" disabled>Carregar mensagens anteriores</button><p id="conversationHistoryInfo" class="muted compact"></p><div id="conversationMessages" class="preview" role="log"></div>
+      <label class="field spacer">Resposta<textarea id="attendanceText" maxlength="4096"></textarea></label>
+      <div class="toolbar spacer"><button id="attendanceSend" disabled>Enviar resposta</button><button id="recordAudio" class="secondary">Gravar áudio</button><button id="stopAudio" class="secondary hidden">Parar gravação</button></div><audio id="recordedAudioPreview" controls class="hidden"></audio><button id="sendRecordedAudio" class="secondary hidden">Enviar gravação</button>
+      <details class="subtle-details spacer"><summary>Anexar arquivo ou áudio</summary><label class="field">Documento ou imagem · até 6 MB<input id="attendanceAttachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.docx,.xlsx" aria-label="Documento ou imagem"></label><button id="attendanceSendAttachment" class="secondary spacer" disabled>Enviar arquivo</button><label class="field spacer">Arquivo de áudio · até 6 MB<input id="attendanceAudio" type="file" accept="audio/*" aria-label="Arquivo de áudio"></label><button id="attendanceSendAudio" class="secondary spacer" disabled>Enviar áudio</button></details>
+      <details class="subtle-details spacer"><summary>Enviar link para outra linha</summary><div class="toolbar spacer"><select id="forwardLine" aria-label="Linha de atendimento ou suporte"></select><button id="attendanceForward" class="secondary" disabled>Enviar link de atendimento</button></div><p class="muted compact">O histórico permanece na linha original. O link permite que o cliente abra outra conversa.</p></details>
+    </div><aside class="lead-context"><h3>Dados do lead</h3><div id="conversationLeadContext" class="muted">Selecione uma conversa para conferir o contato e a remessa.</div></aside></div>
+  </section>
+  <section class="card area-hidden" data-area="settings" data-admin-only="true"><h2>Automação do atendimento</h2><details id="attendanceAdminSettings" class="spacer"><summary>Resposta automática</summary><p class="muted">Deixe desligada durante os testes. O intervalo evita respostas repetidas na mesma conversa.</p><label class="row"><input id="autoReplyEnabled" class="checkbox" type="checkbox">Ativar resposta automática</label><div class="toolbar spacer"><span>Aplicar nas linhas:</span><label><input id="autoRoleDispatch" class="checkbox" type="checkbox">Disparo</label><label><input id="autoRoleAttendance" class="checkbox" type="checkbox">Atendimento</label><label><input id="autoRoleSupport" class="checkbox" type="checkbox">Suporte</label></div><label class="field spacer">Texto<textarea id="autoReplyText" maxlength="4096"></textarea></label><label class="field spacer">Intervalo por conversa (horas)<input id="autoReplyCooldown" type="number" min="24" max="720" value="24"></label><button id="attendanceSettingsSave" class="spacer">Salvar configuração</button></details></section>
+  <section class="card area-hidden" data-area="settings" data-root-only="true" id="teamUsersSection"><h2>Usuários da equipe</h2><p class="muted">Cada pessoa acessa a central com seu próprio usuário e senha.</p><div class="toolbar"><input id="newTeamName" placeholder="Nome"><input id="newTeamUsername" placeholder="Usuário"><input id="newTeamPassword" type="password" autocomplete="new-password" placeholder="Senha"><select id="newTeamRole"><option value="operator">Atendente</option><option value="admin">Gestor</option></select><button id="createTeamUser">Adicionar usuário</button><button id="refreshTeamUsers" class="secondary">Atualizar usuários</button></div><div id="teamUsers" class="spacer"></div><p id="teamUsersNotice" role="status"></p></section>
+  <section class="card area-hidden" data-area="settings" data-admin-only="true"><h2>Temperatura automática dos leads</h2><p class="muted">Configure os critérios aprovados uma vez. As novas remessas aplicarão as regras automaticamente. Sem regra correspondente, o contato permanece “Não classificado”.</p><p class="muted compact">Todas as condições de uma regra precisam ser atendidas. Regras que classificam o mesmo contato em temperaturas diferentes impedem a preparação até serem corrigidas. O nome do modelo de mensagem não é usado como critério.</p><fieldset id="temperatureControls" disabled style="border:0;padding:0;margin:0"><label class="row"><input id="temperatureEnabled" type="checkbox" class="checkbox">Ativar classificação nas próximas remessas</label><div id="temperatureRules" class="spacer"></div><div class="toolbar spacer"><button id="addTemperatureRule" class="secondary" type="button">Adicionar regra</button><button id="saveTemperatureRules" type="button">Salvar configuração</button></div></fieldset><p id="temperatureNotice" role="status" class="page-status">A configuração será carregada após o acesso administrativo.</p></section>
+  <section class="card area-hidden" data-area="settings" data-admin-only="true"><h2>Histórico de mensagens</h2><p class="muted">Simule a limpeza de um período antes de qualquer exclusão. O alcance disponível é somente o histórico do painel; mensagens no WhatsApp, remessas, estatísticas e bloqueios são preservados. Cópias de backup seguem sua política de retenção.</p><fieldset id="retentionControls" disabled style="border:0;padding:0;margin:0"><div class="filter-bar"><label class="field">Início do período<input id="retentionFrom" type="date"></label><label class="field">Fim do período<input id="retentionTo" type="date"></label><label class="field">Linha<select id="retentionInstance"><option value="">Todas as linhas</option></select></label><button id="previewRetention" type="button" class="secondary">Simular limpeza</button></div></fieldset><p class="muted compact">Datas e horários considerados em Brasília. A simulação não apaga nenhuma mensagem.</p><div id="retentionPreviewResult" class="page-status" role="status">Selecione o período para consultar a quantidade de mensagens e mídias.</div><fieldset id="retentionConfirmationControls" disabled style="border:0;padding:0;margin:0"><label class="field spacer">Confirmação da exclusão<input id="retentionConfirmation" autocomplete="off" placeholder="A confirmação depende da liberação do alcance"></label><button id="confirmRetention" type="button" class="danger spacer" disabled>Apagar histórico do painel</button></fieldset><p id="retentionNotice" class="page-status" role="status">A exclusão permanece desligada enquanto o alcance estiver pendente de aprovação.</p></section>
 </main>
 <script>
   const $ = (selector) => document.querySelector(selector);
   let state = null;
   let leads = [];
+  let reviewFacets = null;
+  let reviewPagination = null;
+  let reviewPage = 1;
+  let reviewGeneration = 0;
+  let reviewImportStamp = null;
+  let reviewLoading = false;
+  let reviewNeedsRefresh = false;
+  let models = [];
+  let variables = [];
+  let editorDirty = false;
+  let editorVersion = null;
+  let modelSaving = false;
+  let testSendPreview = null;
+  let testSendRequestId = '';
+  let testSending = false;
+  let testFinished = false;
+  let testSendSession = 0;
+  let testContactsGeneration = 0;
+  let activeArea = 'dashboard';
+  let teamView = false;
+  let teamAccessOpen = false;
+  let savingTeamAccount = false;
+  let teamAccountOwner = '';
+  let conversationResponse = 'all';
+  let attendancePage = 1;
+  let attendancePagination = null;
+  let attendanceListGeneration = 0;
+  let attendanceSearchTimer = null;
+  let loadingOlderMessages = false;
+  let remittancesPage = 1;
+  let recipientsPage = 1;
+  let expansionLeadsPage = 1;
+  let temperatureConfig = null;
+  let temperatureDraft = {enabled:false,rules:[]};
+  let temperatureDirty = false;
+  let temperatureSaving = false;
+  let temperatureGeneration = 0;
+  let retentionPlan = null;
+  let retentionGeneration = 0;
+  let retentionConfirming = false;
+  let currentRemittanceId = '';
+  let expansionLeadRows = [];
+  let remittanceRecipientRows = [];
+  const expansionGenerations = {dashboard:0,remittances:0,leads:0,detail:0};
+  let previewGeneration = 0;
+  let conversations = [];
+  let activeConversation = null;
+  let attendanceSettings = {attendanceEnabled:false};
+  let conversationGeneration = 0;
+  let claimedConversation = '';
+  let sendingAttendance = false;
+  let teamToken = '';
+  let teamPrincipal = null;
+  let recorder = null;
+  let recordingStream = null;
+  let recordedBlob = null;
+  let recordingConversation = null;
+  let attendanceLoggedOut = false;
+  const attendanceRequests = new Map();
+  const requestIdFor = (key) => {if(!attendanceRequests.has(key))attendanceRequests.set(key,crypto.randomUUID());return attendanceRequests.get(key);};
+  const audioUrls = new Set();
   let connector = null;
   let connectorMode = false;
   const selectedLeadIds = new Set();
@@ -124,17 +262,161 @@
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const notice = (message, type='') => { $('#notice').textContent=message; $('#notice').className=type; };
   async function api(path, options={}) {
-    if (!connectorMode && !token()) throw new Error('Informe o token administrativo para carregar os dados.');
+    if (!connectorMode && !token() && !teamToken) throw new Error('Informe o token administrativo ou entre com seu usuário da equipe.');
     const headers={'content-type':'application/json',...(options.headers||{})};
-    if(token()) headers.authorization='Bearer '+token();
+    if(teamToken||token()) headers.authorization='Bearer '+(teamToken||token());
     const response = await fetch(path,{...options,headers});
     const data = await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(data.error||`Erro HTTP ${response.status}`);
+    if(!response.ok){const error=new Error(data.error||`Erro HTTP ${response.status}`);error.status=response.status;throw error;}
     return data;
   }
+  const canManage = () => !teamView || teamPrincipal?.role==='admin';
+  const areaCopy = {dashboard:['Visão geral','Indicadores para acompanhar os envios e as respostas da operação.'],remittances:['Remessas','Consulte envios, confira resultados e acompanhe o progresso de cada remessa.'],attendance:['Atendimento','Uma caixa de conversas para responder pelo mesmo número que recebeu a mensagem.'],leads:['Leads','Acompanhe os contatos abordados, sua origem e as respostas recebidas.'],settings:['Configurações','Gerencie números de WhatsApp, conexões, equipe e integração.']};
+  function teamAccessHref(){
+    const candidate=connectorMode?(connector?.upstreamHttpsURL||connector?.upstreamHttpsUrl):window.location?.protocol==='https:'?window.location.origin:'';
+    if(typeof candidate==='string'&&candidate){try{const url=new URL(candidate);if(url.protocol==='https:'&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname==='/')return url.origin+'/';}catch{}}
+    // Current connectors do not expose their upstream origin in /connector/status.
+    return connectorMode?'https://srv2131161.hstgr.cloud/':'/';
+  }
+  const canEditOwnAccount=()=>Boolean(!connectorMode&&teamToken&&teamPrincipal&&['operator','admin'].includes(teamPrincipal.role));
+  function resetTeamAccountForm(){teamAccountOwner='';for(const id of ['accountUsername','accountCurrentPassword','accountNewPassword','accountConfirmPassword'])$('#'+id).value='';$('#teamAccountNotice').textContent='';}
+  function renderAccessState(){
+    const authenticated=Boolean(teamToken),needsLogin=!connectorMode&&!authenticated&&(!state||attendanceLoggedOut),visible=teamAccessOpen||needsLogin;
+    $('#teamLogin').classList.toggle('hidden',!visible);$('#teamAccessDetails').open=visible;$('#teamAccessToggle').setAttribute('aria-expanded',String(visible));
+    for(const id of ['teamUsername','teamPassword','teamLoginButton'])$('#'+id).classList.toggle('hidden',authenticated||connectorMode);
+    $('#teamLogout').classList.toggle('hidden',!authenticated);$('#teamAccessOnline').classList.toggle('hidden',authenticated);$('#teamAccessOnline').href=teamAccessHref();
+    const ownAccount=canEditOwnAccount();$('#teamAccount').classList.toggle('hidden',!ownAccount);$('#teamAccount').disabled=!ownAccount||savingTeamAccount;$('#saveTeamAccount').disabled=!ownAccount||savingTeamAccount;$('#teamLogout').disabled=savingTeamAccount;
+    if(ownAccount){const owner=teamPrincipal.id||teamPrincipal.username;if(teamAccountOwner!==owner){resetTeamAccountForm();teamAccountOwner=owner;$('#accountUsername').value=teamPrincipal.username||$('#teamUsername').value;}}else resetTeamAccountForm();
+    $('#teamAccessHint').textContent=connectorMode?'Este computador já usa o acesso protegido do conector. Para entrar com uma conta individual, use o endereço da equipe.':authenticated?'Sua sessão individual está ativa. Use Sair para encerrar o acesso.':'Entre com seu usuário individual.';
+  }
+  $('#teamAccessToggle').onclick=()=>{teamAccessOpen=!teamAccessOpen;renderAccessState();if(!$('#teamLogin').classList.contains('hidden')){const target=teamToken?$('#teamLogout'):connectorMode?$('#teamAccessOnline'):$('#teamUsername');target.focus();}};
+  function applyAreaVisibility(){
+    for(const section of document.querySelectorAll?.('main > section[data-area]')||[]){const permitted=(!section.dataset.adminOnly||canManage())&&(!section.dataset.rootOnly||!teamView);section.classList.toggle('area-hidden',section.dataset.area!==activeArea||!permitted);}
+    for(const button of document.querySelectorAll?.('[data-nav]')||[]){const allowed=(button.dataset.nav!=='settings'||canManage())&&(!teamView||teamPrincipal||button.dataset.nav==='attendance');button.classList.toggle('hidden',!allowed);if(button.dataset.nav===activeArea)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
+    $('#adminAccess').classList.toggle('hidden',teamView);
+    $('#teamUsersSection').classList.toggle('hidden',teamView);
+    $('#retentionControls').disabled=!canManage()||!expansionAllowed();
+    renderAccessState();
+  }
+  function showArea(area,refresh=true){
+    if(!areaCopy[area]||(area==='settings'&&!canManage()))return;
+    if(recorder?.state==='recording'&&area!=='attendance'){notice('Pare a gravação antes de sair do atendimento.','error');return;}
+    activeArea=area;$('#pageTitle').textContent=areaCopy[area][0];$('#pageDescription').textContent=areaCopy[area][1];applyAreaVisibility();
+    if(refresh)loadExpansionArea().catch(e=>notice(e.message,'error'));
+  }
+  const count = (value) => Math.max(0,Number(value)||0);
+  const numberLabel = (value) => count(value).toLocaleString('pt-BR');
+  const temperatureLabel = (value) => ({cold:'Frio',warm:'Morno',hot:'Quente',unclassified:'Não classificado'}[value]||'Não classificado');
+  const temperatureBadge = (value) => `<span class="pill temperature-${['cold','warm','hot'].includes(value)?value:'unclassified'}">${esc(temperatureLabel(value))}</span>`;
+  const remittanceStatusLabel = (value) => ({draft:'Em preparação',active:'Enviando',sending:'Enviando',paused:'Pausada',waiting:'Aguardando',completed:'Concluída',attention:'Precisa de conferência'}[value]||value||'Não informado');
+  const messageStatusLabel = (value) => ({queued:'Na fila',sending:'Enviando',sent:'Enviado',delivered:'Entregue',read:'Lido',failed:'Falhou',unknown:'Sem confirmação',cancelled:'Cancelado',blocked:'Bloqueado'}[value]||value||'Não informado');
+  const outboundDate = (value) => value?safeDate(value):'Ainda não enviado';
+  function metricsHtml(items){return items.map(([label,value,help])=>`<div class="metric"><span class="muted">${esc(label)}</span><strong>${numberLabel(value)}</strong>${help?`<small class="muted">${esc(help)}</small>`:''}</div>`).join('');}
+  function progressHtml(progress={}){const percent=Math.min(100,count(progress.percent));return `<div class="progress-track" role="progressbar" aria-label="Progresso da remessa" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><span class="progress-fill" style="width:${percent}%"></span></div><span class="progress-copy">${numberLabel(progress.sent)} enviados de ${numberLabel(progress.total)} · ${numberLabel(progress.pending??progress.remaining)} pendentes</span><span class="progress-copy">${numberLabel(progress.failed)} falhas · ${numberLabel(progress.unknown)} sem confirmação${progress.cancelled?' · '+numberLabel(progress.cancelled)+' cancelados':''}${progress.blocked?' · '+numberLabel(progress.blocked)+' bloqueados':''}</span>`;}
+  function pageControls(prefix,pagination={}){const page=count(pagination.page)||1,totalPages=count(pagination.totalPages)||1;$('#'+prefix+'Previous').disabled=page<=1;$('#'+prefix+'Next').disabled=page>=totalPages;$('#'+prefix+'Page').textContent=`Página ${numberLabel(page)} de ${numberLabel(totalPages)} · ${numberLabel(pagination.total)} registro(s)`;}
+  const queryString = (entries) => new URLSearchParams(Object.entries(entries).filter(([,value])=>value!==''&&value!==undefined&&value!==null)).toString();
+  function expansionNotice(id,message,error=false){$('#'+id).textContent=message;$('#'+id).className='page-status'+(error?' state-error':'');}
+  function expansionAllowed(){return !attendanceLoggedOut&&Boolean(connectorMode||token()||teamToken);}
+  async function loadDashboard(){
+    if(!expansionAllowed())return;const generation=++expansionGenerations.dashboard;expansionNotice('dashboardNotice','Atualizando indicadores…');
+    try{const data=await api('/api/expansion/dashboard?'+queryString({periodDays:$('#dashboardPeriod').value||'30',temperature:$('#dashboardTemperature').value}));if(generation!==expansionGenerations.dashboard||!expansionAllowed())return;
+      const totals=data.totals||{};$('#dashboardMetrics').innerHTML=metricsHtml([['Contatos abordados',totals.contactsApproached,'Contatos únicos no período'],['Responderam',totals.responded,`${count(totals.responseRate).toLocaleString('pt-BR',{maximumFractionDigits:1})}% de resposta`],['Sem resposta',totals.withoutResponse,'Aguardando retorno do cliente'],['Leads quentes',totals.hotLeads,'Conforme classificação registrada']]);
+      const series=data.series||[],maximum=Math.max(1,...series.map(item=>count(item.responded)));$('#responseChart').className=series.length?'bar-chart':'empty';$('#responseChart').innerHTML=series.length?series.map((item,index)=>`<div class="chart-column" title="${esc(item.date)}: ${numberLabel(item.responded)} resposta(s)"><span class="chart-bar" style="height:${Math.max(1,count(item.responded)/maximum*215)}px"></span><span class="chart-label">${index%Math.max(1,Math.ceil(series.length/8))===0||index===series.length-1?esc(String(item.date).slice(8,10)+'/'+String(item.date).slice(5,7)):'·'}</span></div>`).join(''):'Nenhum envio confirmado neste período.';
+      const temperatures=data.temperatures||{},distributionTotal=['cold','warm','hot','unclassified'].reduce((sum,key)=>sum+count(temperatures[key]),0);$('#temperatureDistribution').className='';$('#temperatureDistribution').innerHTML=['cold','warm','hot','unclassified'].map(key=>`<div class="distribution-row"><div class="distribution-line"><strong>${esc(temperatureLabel(key))}</strong><span class="temperature-${key}">${numberLabel(temperatures[key])}</span></div><div class="distribution-track"><span class="distribution-fill" style="width:${distributionTotal?count(temperatures[key])/distributionTotal*100:0}%;background:${key==='hot'?'#f7798b':key==='warm'?'#e9b448':key==='unclassified'?'#778aa6':'#2868f6'}"></span></div></div>`).join('');expansionNotice('dashboardNotice','Indicadores atualizados. O período considera a data de envio.');
+    }catch(e){if(generation===expansionGenerations.dashboard)expansionNotice('dashboardNotice',e.message,true);}
+  }
+  function remittanceFilters(){const date=$('#remittanceDate').value;return {periodDays:'all',from:date,to:date,type:$('#remittanceType').value,status:$('#remittanceStatus').value,source:$('#remittanceSource').value.trim()};}
+  async function loadRemittances(){
+    if(!expansionAllowed())return;const generation=++expansionGenerations.remittances;expansionNotice('remittancesNotice','Consultando remessas…');
+    try{const data=await api('/api/expansion/remittances?'+queryString({...remittanceFilters(),page:remittancesPage,pageSize:20}));if(generation!==expansionGenerations.remittances||!expansionAllowed())return;
+      const totals=data.totals||{};$('#remittancesMetrics').innerHTML=metricsHtml([['Remessas',totals.remittances],['Contatos',totals.contacts,'Destinatários das remessas filtradas'],['Responderam',totals.responded],['Não responderam',totals.withoutResponse,'Entre os envios confirmados']]);const items=data.items||[];
+      $('#remittanceList').className=items.length?'table-wrap':'empty';$('#remittanceList').innerHTML=items.length?`<table><thead><tr><th>Origem / modelo</th><th>Data de envio</th><th>Tipo</th><th>Destinatários</th><th>Respostas</th><th>Situação / progresso</th><th>Ação</th></tr></thead><tbody>${items.map(item=>`<tr><td><strong>${esc(item.name)}</strong><span class="identity-subtitle">${esc(item.source||'Origem não identificada')}</span><span class="identity-subtitle">Modelo: ${esc(item.model?.name||'Modelo histórico')}</span></td><td>${esc(outboundDate(item.firstSentAt))}</td><td>${esc(item.type==='process'?'Processo':item.type==='infraction'?'Multa / recurso':'Tipos diversos')}</td><td>${numberLabel(item.recipients)}</td><td>${numberLabel(item.responded)}</td><td><span class="pill ${item.status==='attention'?'warn':item.status==='completed'?'ok':''}">${esc(remittanceStatusLabel(item.status))}</span><div class="spacer">${progressHtml(item.progress)}</div></td><td><button class="secondary" data-remittance="${esc(item.id)}">Ver detalhes ›</button></td></tr>`).join('')}</tbody></table>`:'Nenhuma remessa corresponde aos filtros.';pageControls('remittances',data.pagination);expansionNotice('remittancesNotice','Remessas com movimentação no período; totais e progresso da remessa inteira. Falhas e envios sem confirmação aparecem separados.');
+    }catch(e){if(generation===expansionGenerations.remittances)expansionNotice('remittancesNotice',e.message,true);}
+  }
+  function recipientRowsHtml(rows,detail=false){return `<table><thead><tr><th>Contato</th><th>Origem</th><th>Data de envio</th><th>Tipo</th><th>${detail?'Envio / entrega':'Temperatura'}</th><th>Último retorno</th><th>Ação</th></tr></thead><tbody>${rows.map((row,index)=>`<tr><td><strong>${esc(row.displayName||row.plate||row.name||'Sem identificação')}</strong><span class="identity-subtitle">${esc(row.phone||'Telefone não informado')}</span>${detail?`<span class="identity-subtitle">Linha: ${esc(row.instanceName||row.instance||'Não informada')} · Número no envio: ${esc(row.senderPhone||'Número não registrado')}</span>`:''}</td><td>${esc(row.source||row.sourceFile||'Origem não identificada')}</td><td>${esc(outboundDate(row.sentAt))}</td><td>${esc(row.typeLabel|| (row.type==='process'?'Processo':'Multa / recurso'))}</td><td>${detail?`${esc(messageStatusLabel(row.status))}<span class="identity-subtitle">${esc(messageStatusLabel(row.deliveryStatus))}</span><details class="spacer"><summary>Texto enviado</summary><div class="preview">${esc(row.message||'Nenhum texto enviado.')}</div></details>`:temperatureBadge(row.temperature)}</td><td><span class="pill ${row.responded?'ok':''}">${row.responded?'Respondeu':'Sem resposta'}</span></td><td><button class="secondary" data-open-recipient="${index}" data-recipient-list="${detail?'detail':'leads'}" ${!row.conversationId?'disabled':''}>Abrir ›</button>${!row.conversationId?'<span class="identity-subtitle">Conversa indisponível</span>':''}</td></tr>`).join('')}</tbody></table>`;}
+  async function loadRemittanceDetail(id=currentRemittanceId){
+    if(!id||!expansionAllowed())return;currentRemittanceId=id;const generation=++expansionGenerations.detail;$('#remittanceDetail').classList.remove('hidden');$('#remittanceDetailTitle').textContent='Carregando remessa…';
+    try{const data=await api('/api/expansion/remittances/'+encodeURIComponent(id)+'?'+queryString({page:recipientsPage,pageSize:20}));if(generation!==expansionGenerations.detail||!expansionAllowed())return;$('#remittanceDetailTitle').textContent=data.name||'Detalhes da remessa';$('#remittanceContext').innerHTML=`<dl class="context-list"><div><dt>Modelo</dt><dd>${esc(data.model?.name||'Modelo histórico')}${data.model?.version?' · versão '+numberLabel(data.model.version):''}</dd></div><div><dt>Origem</dt><dd>${esc(data.source||'Não identificada')}</dd></div><div><dt>Situação</dt><dd>${esc(remittanceStatusLabel(data.status))}</dd></div></dl>${progressHtml(data.progress)}`;remittanceRecipientRows=data.items||[];$('#remittanceRecipients').className=remittanceRecipientRows.length?'table-wrap':'empty';$('#remittanceRecipients').innerHTML=remittanceRecipientRows.length?recipientRowsHtml(remittanceRecipientRows,true):'Nenhum destinatário encontrado.';pageControls('recipients',data.pagination);
+    }catch(e){if(generation===expansionGenerations.detail){$('#remittanceDetailTitle').textContent='Não foi possível consultar a remessa';$('#remittanceRecipients').textContent=e.message;}}
+  }
+  async function loadExpansionLeads(){
+    if(!expansionAllowed())return;const generation=++expansionGenerations.leads;expansionNotice('expansionLeadsNotice','Consultando leads…');
+    try{const data=await api('/api/expansion/leads?'+queryString({periodDays:$('#leadPeriod').value||'30',status:'sent',temperature:$('#leadTemperature').value,source:$('#leadSource').value.trim(),search:$('#leadSearch').value.trim(),page:expansionLeadsPage,pageSize:20}));if(generation!==expansionGenerations.leads||!expansionAllowed())return;expansionLeadRows=data.items||[];const temperatures=data.temperatures||data.totals?.temperatures;if(temperatures)$('#expansionLeadsMetrics').innerHTML=metricsHtml([['Frios',temperatures.cold],['Mornos',temperatures.warm],['Quentes',temperatures.hot],['Não classificados',temperatures.unclassified]]);else $('#expansionLeadsMetrics').innerHTML='';$('#expansionLeads').className=expansionLeadRows.length?'table-wrap':'empty';$('#expansionLeads').innerHTML=expansionLeadRows.length?recipientRowsHtml(expansionLeadRows):'Nenhum contato abordado corresponde aos filtros.';pageControls('expansionLeads',data.pagination);expansionNotice('expansionLeadsNotice','Somente envios confirmados. Último retorno corresponde à resposta do cliente; leitura não conta como resposta.');
+    }catch(e){if(generation===expansionGenerations.leads)expansionNotice('expansionLeadsNotice',e.message,true);}
+  }
+  async function loadExpansionArea(){if(!expansionAllowed())return;if(activeArea==='dashboard')await loadDashboard();else if(activeArea==='remittances')await loadRemittances();else if(activeArea==='leads')await loadExpansionLeads();else if(activeArea==='attendance')await loadAttendance();else if(activeArea==='settings'&&canManage())await loadTemperatureSettings();}
+  for(const [id,area] of [['navDashboard','dashboard'],['navRemittances','remittances'],['navAttendance','attendance'],['navLeads','leads'],['navSettings','settings']])$('#'+id).onclick=()=>showArea(area);
+  $('#pageRefresh').onclick=async()=>{try{if(activeArea==='settings'&&canManage())await load('Dados atualizados.');else if(activeArea==='leads'&&canManage())await Promise.all([loadExpansionLeads(),refreshReviewSelection()]);else await loadExpansionArea();}catch(e){notice(e.message,'error');}};
+  $('#dashboardApply').onclick=()=>loadDashboard();$('#remittancesApply').onclick=()=>{remittancesPage=1;loadRemittances();};$('#expansionLeadsApply').onclick=()=>{expansionLeadsPage=1;loadExpansionLeads();};
+  $('#remittancesPrevious').onclick=()=>{if(remittancesPage>1){remittancesPage--;loadRemittances();}};$('#remittancesNext').onclick=()=>{remittancesPage++;loadRemittances();};
+  $('#expansionLeadsPrevious').onclick=()=>{if(expansionLeadsPage>1){expansionLeadsPage--;loadExpansionLeads();}};$('#expansionLeadsNext').onclick=()=>{expansionLeadsPage++;loadExpansionLeads();};
+  $('#recipientsPrevious').onclick=()=>{if(recipientsPage>1){recipientsPage--;loadRemittanceDetail();}};$('#recipientsNext').onclick=()=>{recipientsPage++;loadRemittanceDetail();};
+  $('#remittanceList').onclick=event=>{const button=event.target.closest('button[data-remittance]');if(button){recipientsPage=1;loadRemittanceDetail(button.dataset.remittance);}};
+  $('#closeRemittanceDetail').onclick=()=>{expansionGenerations.detail++;currentRemittanceId='';$('#remittanceDetail').classList.add('hidden');};
+  async function openRecipient(row){if(!row?.conversationId)throw new Error('A conversa deste envio ainda não está disponível.');showArea('attendance',false);await loadAttendance();if(activeConversation?.id!==row.conversationId)await openConversation(row.conversationId);}
+  for(const id of ['expansionLeads','remittanceRecipients'])$('#'+id).onclick=event=>{const button=event.target.closest('button[data-open-recipient]');if(!button)return;const rows=button.dataset.recipientList==='detail'?remittanceRecipientRows:expansionLeadRows;openRecipient(rows[Number(button.dataset.openRecipient)]).catch(e=>notice(e.message,'error'));};
+  function clearExpansionSession(){for(const key of Object.keys(expansionGenerations))expansionGenerations[key]++;temperatureGeneration++;temperatureConfig=null;temperatureDraft={enabled:false,rules:[]};temperatureDirty=false;$('#temperatureControls').disabled=true;$('#temperatureRules').innerHTML='';$('#temperatureEnabled').checked=false;resetRetentionPreview();$('#retentionFrom').value='';$('#retentionTo').value='';expansionLeadRows=[];remittanceRecipientRows=[];currentRemittanceId='';for(const id of ['dashboardMetrics','responseChart','temperatureDistribution','remittancesMetrics','remittanceList','remittanceContext','remittanceRecipients','expansionLeadsMetrics','expansionLeads'])$('#'+id).innerHTML='';$('#remittanceDetail').classList.add('hidden');}
+  const temperatureFields=[['type','Tipo do contato'],['classification','Classificação recebida do LexRadar'],['infractionCode','Código da infração'],['processType','Tipo de processo'],['sourceFile','Arquivo de origem']];
+  const temperatureOperators=[['equals','É igual a'],['contains','Contém'],['startsWith','Começa com']];
+  const optionsHtml=(items,value)=>items.map(([key,label])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(label)}</option>`).join('');
+  function temperatureChanged(){temperatureDirty=true;expansionNotice('temperatureNotice','Alterações não salvas. Revise os critérios e clique em Salvar configuração.');}
+  function renderTemperatureRules(){
+    const rules=temperatureDraft.rules;$('#temperatureEnabled').checked=Boolean(temperatureDraft.enabled);$('#temperatureRules').innerHTML=rules.length?rules.map((rule,index)=>`<div class="lead-detail"><div class="grid"><label class="field">Nome da regra<input maxlength="100" data-rule-index="${index}" data-rule-field="name" value="${esc(rule.name)}" placeholder="Identifique o critério"></label><label class="field">Temperatura<select data-rule-index="${index}" data-rule-field="temperature"><option value="">Selecione a temperatura</option>${optionsHtml([['cold','Frio'],['warm','Morno'],['hot','Quente']],rule.temperature)}</select></label></div><p class="muted compact">Aplicar quando todas as condições abaixo forem atendidas:</p>${rule.conditions.map((condition,conditionIndex)=>`<div class="filter-bar spacer"><label class="field">Informação<select data-rule-index="${index}" data-condition-index="${conditionIndex}" data-condition-field="field">${optionsHtml(temperatureFields,condition.field)}</select></label><label class="field">Comparação<select data-rule-index="${index}" data-condition-index="${conditionIndex}" data-condition-field="operator">${optionsHtml(temperatureOperators,condition.operator)}</select></label><label class="field">Valor${condition.field==='type'?`<select data-rule-index="${index}" data-condition-index="${conditionIndex}" data-condition-field="value"><option value="">Selecione o tipo</option>${optionsHtml([['infraction','Multa / recurso'],['process','Processo']],condition.value)}</select>`:`<input maxlength="500" data-rule-index="${index}" data-condition-index="${conditionIndex}" data-condition-field="value" value="${esc(condition.value)}" placeholder="Valor aprovado para a condição">`}</label><button type="button" class="secondary" data-temperature-action="remove-condition" data-rule-index="${index}" data-condition-index="${conditionIndex}" ${rule.conditions.length<=1?'disabled':''}>Remover condição</button></div>`).join('')}<div class="toolbar spacer"><button type="button" class="secondary" data-temperature-action="add-condition" data-rule-index="${index}" ${rule.conditions.length>=8?'disabled':''}>Adicionar condição</button><button type="button" class="danger" data-temperature-action="remove-rule" data-rule-index="${index}">Excluir regra</button></div></div>`).join(''):'<div class="empty">Nenhuma regra cadastrada. A classificação permanece desligada até configurar e salvar os critérios aprovados.</div>';$('#addTemperatureRule').disabled=rules.length>=50;
+  }
+  async function loadTemperatureSettings(){
+    if(!canManage()||temperatureDirty||!expansionAllowed())return;
+    const generation=++temperatureGeneration;try{const data=await api('/api/temperature/settings');if(generation!==temperatureGeneration||!canManage()||!expansionAllowed())return;if(!Number.isInteger(data.version)||!Array.isArray(data.rules))throw new Error('A configuração de temperatura ainda não está disponível.');temperatureConfig=data;temperatureDraft={enabled:Boolean(data.enabled),rules:JSON.parse(JSON.stringify(data.rules))};renderTemperatureRules();$('#temperatureControls').disabled=false;expansionNotice('temperatureNotice',data.enabled?'Classificação configurada para novas remessas.':'Classificação desligada. Cadastre somente os critérios aprovados antes de ativar.');}catch(e){if(generation===temperatureGeneration){$('#temperatureControls').disabled=true;expansionNotice('temperatureNotice',e.message,true);}}
+  }
+  $('#temperatureEnabled').onchange=()=>{temperatureDraft.enabled=$('#temperatureEnabled').checked;temperatureChanged();};
+  $('#addTemperatureRule').onclick=()=>{if(!temperatureConfig||temperatureSaving||temperatureDraft.rules.length>=50)return;temperatureDraft.rules.push({name:'',temperature:'',conditions:[{field:'type',operator:'equals',value:''}]});temperatureChanged();renderTemperatureRules();};
+  function changeTemperatureRule(event){const target=event.target,index=Number(target.dataset.ruleIndex),rule=temperatureDraft.rules[index];if(!rule)return;if(target.dataset.ruleField)rule[target.dataset.ruleField]=target.value;else if(target.dataset.conditionField){const condition=rule.conditions[Number(target.dataset.conditionIndex)];if(!condition)return;condition[target.dataset.conditionField]=target.value;if(target.dataset.conditionField==='field'){condition.value='';renderTemperatureRules();}}else return;temperatureChanged();}
+  $('#temperatureRules').addEventListener('input',changeTemperatureRule);$('#temperatureRules').addEventListener('change',changeTemperatureRule);
+  $('#temperatureRules').onclick=event=>{const button=event.target.closest('button[data-temperature-action]');if(!button||temperatureSaving)return;const index=Number(button.dataset.ruleIndex),rule=temperatureDraft.rules[index];if(!rule)return;const action=button.dataset.temperatureAction;if(action==='remove-rule')temperatureDraft.rules.splice(index,1);if(action==='add-condition'&&rule.conditions.length<8)rule.conditions.push({field:'type',operator:'equals',value:''});if(action==='remove-condition'&&rule.conditions.length>1)rule.conditions.splice(Number(button.dataset.conditionIndex),1);temperatureChanged();renderTemperatureRules();};
+  $('#saveTemperatureRules').onclick=async()=>{if(!temperatureConfig||temperatureSaving||!temperatureDirty)return;temperatureSaving=true;$('#temperatureControls').disabled=true;try{const data=await api('/api/temperature/settings',{method:'PUT',body:JSON.stringify({enabled:temperatureDraft.enabled,rules:temperatureDraft.rules,expectedVersion:temperatureConfig.version})});temperatureConfig=data;temperatureDraft={enabled:Boolean(data.enabled),rules:JSON.parse(JSON.stringify(data.rules||[]))};temperatureDirty=false;renderTemperatureRules();expansionNotice('temperatureNotice',data.enabled?'Configuração salva. Os critérios serão aplicados às novas remessas.':'Configuração salva com a classificação desligada.');}catch(e){expansionNotice('temperatureNotice',e.message,true);}finally{temperatureSaving=false;$('#temperatureControls').disabled=false;}};
+  function resetRetentionPreview(){retentionGeneration++;retentionPlan=null;$('#retentionConfirmation').value='';$('#retentionConfirmationControls').disabled=true;$('#confirmRetention').disabled=true;$('#retentionPreviewResult').textContent='Selecione e simule o período para conferir a quantidade de mensagens e mídias.';}
+  function retentionCanConfirm(){return Boolean(retentionPlan?.enabled&&retentionPlan?.canConfirm&&retentionPlan.scope==='panel_only'&&Date.parse(retentionPlan.expiresAt)>Date.now()&&count(retentionPlan.counts?.messages)&&$('#retentionConfirmation').value===retentionPlan.confirmationText);}
+  for(const id of ['retentionFrom','retentionTo','retentionInstance'])$('#'+id).addEventListener('input',resetRetentionPreview);
+  $('#retentionConfirmation').addEventListener('input',()=>{$('#confirmRetention').disabled=!retentionCanConfirm()||retentionConfirming;});
+  $('#previewRetention').onclick=async()=>{const button=$('#previewRetention');if(button.disabled||!canManage()||!expansionAllowed())return;resetRetentionPreview();const generation=retentionGeneration;button.disabled=true;try{const from=$('#retentionFrom').value,to=$('#retentionTo').value;if(!from||!to)throw new Error('Informe o início e o fim do período.');const data=await api('/api/retention/preview',{method:'POST',body:JSON.stringify({from,to,instance:$('#retentionInstance').value})});if(generation!==retentionGeneration||!expansionAllowed())return;if(data.scope!=='panel_only')throw new Error('O alcance da simulação não corresponde ao histórico do painel.');retentionPlan=data;$('#retentionPreviewResult').innerHTML=`<dl class="context-list"><div><dt>Mensagens</dt><dd>${numberLabel(data.counts?.messages)}</dd></div><div><dt>Mídias</dt><dd>${numberLabel(data.counts?.media)}</dd></div><div><dt>Conversas atingidas</dt><dd>${numberLabel(data.counts?.conversations)}</dd></div></dl><p class="muted compact">Prévia válida até ${esc(safeDate(data.expiresAt))}.${data.skippedWithoutStableId?' '+numberLabel(data.skippedWithoutStableId)+' registro(s) sem identificação estável foram preservados.':''}</p>`;$('#retentionConfirmationControls').disabled=!data.enabled||!data.canConfirm;$('#retentionConfirmation').placeholder=data.enabled&&data.canConfirm?data.confirmationText:'Exclusão não habilitada';expansionNotice('retentionNotice',data.enabled&&data.canConfirm?'Confira as quantidades. Para excluir somente o histórico do painel, digite exatamente: '+data.confirmationText:'Simulação concluída. A exclusão não está habilitada enquanto o alcance estiver pendente; nenhuma mensagem foi apagada.');}catch(e){if(generation===retentionGeneration)expansionNotice('retentionNotice',e.message,true);}finally{button.disabled=false;}};
+  $('#confirmRetention').onclick=async()=>{if(retentionConfirming||!canManage()||!expansionAllowed())return;try{if(!retentionCanConfirm())throw new Error('A exclusão não está habilitada, a prévia expirou ou a confirmação não corresponde. Gere uma simulação válida.');if(!confirm('Apagar '+numberLabel(retentionPlan.counts.messages)+' mensagem(ns) somente do histórico deste painel? As remessas e estatísticas serão preservadas; as cópias de backup seguem a política de retenção.'))return;retentionConfirming=true;$('#confirmRetention').disabled=true;const data=await api('/api/retention/confirm',{method:'POST',body:JSON.stringify({planId:retentionPlan.planId,scope:'panel_only',confirmation:$('#retentionConfirmation').value})});resetRetentionPreview();expansionNotice('retentionNotice',numberLabel(data.deleted?.messages)+' mensagem(ns) removida(s) do painel.'+(data.cleanup?.pending?' Há mídias aguardando limpeza.':''));await refreshAfterRetention();}catch(e){expansionNotice('retentionNotice',e.message,true);}finally{retentionConfirming=false;$('#confirmRetention').disabled=!retentionCanConfirm();}};
   const stateLabel = (value) => ({open:'conectada',connected:'conectada',created:'aguardando QR',connecting:'conectando',unavailable:'indisponível'}[value]||value||'desconhecida');
   const permissionLabel = (value) => ({approved:'aprovado',blocked:'bloqueado',pending_review:'em revisão'}[value]||value||'em revisão');
   const selected = () => leads.filter((lead)=>selectedLeadIds.has(lead.id));
+  const sourceFileValue = (lead) => lead.sourceBatchId ? `${lead.sourceBatchId}\u001f${lead.sourceFile||''}` : (lead.sourceFile||'__without_source__');
+  const visibleLeads = () => reviewFacets?leads:leads.filter(lead=>(!$('#infractionFilter').value || infractionCodeLabel(lead.infractionCode)===$('#infractionFilter').value) && (!$('#sourceFileFilter').value || sourceFileValue(lead)===$('#sourceFileFilter').value));
+  const infractionCodeLabel = (value) => {const code=String(value||'').trim();return /^\d{5}$/.test(code)?`${code.slice(0,3)}-${code.slice(3)}`:code;};
+  const resetPreview = () => { previewGeneration++; $('#messagePreview').textContent='Selecione exatamente um lead e clique em “Gerar prévia”.'; $('#messagePreview').className='preview muted'; };
+  function modelNotice(message,error=false){$('#modelNotice').textContent=message;$('#modelNotice').style.color=error?'var(--bad)':'var(--ok)';}
+  function modelSavingState(saving){
+    modelSaving=saving;
+    for(const id of ['saveModel','modelEditor','modelName','modelType','modelText','newModel'])$('#'+id).disabled=saving;
+    $('#deleteModel').disabled=saving||!$('#modelEditor').value;
+    for(const button of $('#variableButtons').children)button.disabled=saving;
+  }
+  function fillEditor(id){
+    const model=models.find(item=>item.id===id);
+    $('#modelEditor').value=id||''; $('#modelEditor').dataset.previous=id||''; $('#modelName').value=model?.name||''; $('#modelType').value=model?.type||'infraction'; $('#modelText').value=model?.template||'';
+    editorVersion=model?.version??null; editorDirty=false; $('#deleteModel').disabled=modelSaving||!model; modelNotice(''); resetPreview();
+  }
+  function renderModels(){
+    const editId=$('#modelEditor').value, campaignId=$('#campaignModel').value;
+    $('#modelEditor').replaceChildren(new Option('Novo modelo',''));
+    $('#campaignModel').replaceChildren(new Option('Selecione um modelo salvo',''));
+    for(const model of models){$('#modelEditor').add(new Option(model.name,model.id));$('#campaignModel').add(new Option(`${model.name} — ${model.type==='process'?'Processo':'Multa'}`,model.id));}
+    $('#campaignModel').value=models.some(model=>model.id===campaignId)?campaignId:'';
+    if(models.some(model=>model.id===editId)) $('#modelEditor').value=editId;
+    else if(!editorDirty) fillEditor('');
+    $('#variableButtons').replaceChildren();
+    for(const variable of variables){const button=document.createElement('button');button.type='button';button.className='secondary compact';button.textContent=`{{${variable}}}`;button.dataset.variable=variable;button.disabled=modelSaving;$('#variableButtons').append(button);}
+    const previousTestModel=$('#testModel').value;$('#testModel').replaceChildren(new Option('Escrever minha mensagem',''));for(const model of models)$('#testModel').add(new Option(`${model.name} — ${model.type==='process'?'Processo':'Multa'}`,model.id));$('#testModel').value=models.some(model=>model.id===previousTestModel)?previousTestModel:'';
+    if(!$('#testSenderName').value.trim())$('#testSenderName').value=$('#senderName').value.trim()||teamPrincipal?.name||teamPrincipal?.username||'';
+  }
+  function campaignModel(){
+    const model=models.find(item=>item.id===$('#campaignModel').value);
+    if(!model)throw new Error('Selecione um modelo salvo para a campanha.');
+    if(editorDirty && $('#modelEditor').value===model.id)throw new Error('Salve as alterações deste modelo em Modelos de mensagem → Salvar modelo antes de gerar a prévia ou criar a campanha.');
+    return model;
+  }
 
   const connectorValue = (...keys) => {
     for (const key of keys) if (connector?.[key] !== undefined) return connector[key];
@@ -143,10 +425,11 @@
   const yesNo = (value) => value === true ? 'Sim' : value === false ? 'Não' : 'Não informado';
   const safeDate = (value) => {
     if(!value) return 'Ainda não ocorreu';
-    const date=new Date(value); return Number.isNaN(date.getTime())?'Não informado':date.toLocaleString('pt-BR');
+    const date=new Date(value); return Number.isNaN(date.getTime())?'Não informado':date.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
   };
 
   function renderOnboarding() {
+    renderAccessState();
     const connectedInstances=(state?.instances||[]).filter(i=>['open','connected'].includes(i.state)).length;
     const connectorReady=connectorMode && connectorValue('ready','connected','tunnelConnected') !== false;
     const synchronized=Boolean(state?.lexradarIntegration?.synchronized);
@@ -158,6 +441,7 @@
     const pill=$('#homologationPill');
     pill.className=`pill ${dispatch?'bad':state?'ok':'warn'}`;
     pill.textContent=dispatch?'Envios habilitados':state?'Homologação segura':'Aguardando acesso';
+    $('#globalStatus').textContent=dispatch?'Campanhas habilitadas':attendanceSettings.attendanceEnabled?'Atendimento ativo':state?'Envios desligados':teamPrincipal?'Equipe conectada':'Aguardando acesso';$('#globalStatus').className='pill '+(dispatch||attendanceSettings.attendanceEnabled?'warn':state||teamPrincipal?'ok':'warn');
     $('#homologationMessage').textContent=dispatch
       ? 'Atenção: o worker de envio está habilitado. Revise campanhas e permissões antes de continuar.'
       : state
@@ -209,6 +493,7 @@
       <div class="metric"><span class="muted">Em revisão</span><strong>${Number(permissions.pending_review)||0}</strong></div>
       <div class="metric"><span class="muted">Aprovados</span><strong>${Number(permissions.approved)||0}</strong></div>
       <div class="metric"><span class="muted">Na fila</span><strong>${queued}</strong></div>
+      <div class="metric"><span class="muted">Envios sem confirmação</span><strong>${Number(state?.jobs?.unknown)||0}</strong><small class="muted">Confira no WhatsApp antes de repetir um envio.</small></div>
       <div class="metric"><span class="muted">Worker de envio</span><strong class="${state?.dispatchEnabled?'':'muted'}">${state?.dispatchEnabled?'Habilitado':'Desligado'}</strong></div>`;
     renderOnboarding();
   }
@@ -218,50 +503,124 @@
     $('#instances').className=instances.length?'':'empty';
     $('#instances').innerHTML=instances.length?`<table><thead><tr><th>Linha</th><th>Conexão</th><th>Função</th><th>Limite/dia</th><th>Enviadas</th><th>Ações</th></tr></thead><tbody>${instances.map(i=>{
       const connected=['open','connected'].includes(i.state), role=i.operationalMode||'standby';
-      return `<tr><td><strong>${esc(i.label||i.name)}</strong><br><span class="muted">${esc(i.phoneNumber?('+'+i.phoneNumber):i.name)}</span></td>
+      return `<tr><td><strong>${esc(i.label||i.name)}</strong><br><span class="muted">${esc(i.phoneNumber?('+'+i.phoneNumber):i.name)}</span><br><input data-line-label="${esc(i.id)}" value="${esc(i.label||i.name)}" maxlength="120" aria-label="Nome da linha ${esc(i.name)}" style="min-width:140px;width:180px"><button class="secondary" data-action="label" data-id="${esc(i.id)}">Salvar nome</button></td>
         <td><span class="pill ${connected?'ok':i.state==='unavailable'?'bad':'warn'}">${esc(stateLabel(i.state))}</span></td>
-        <td>${role==='primary'?'Principal':role==='paused'?'Pausada':'Contingência'}</td>
+        <td><select data-line-role="${esc(i.name)}" aria-label="Função da linha ${esc(i.name)}" style="min-width:140px"><option value="dispatch" ${(i.role||'dispatch')==='dispatch'?'selected':''}>Disparo</option><option value="attendance" ${i.role==='attendance'?'selected':''}>Atendimento</option><option value="support" ${i.role==='support'?'selected':''}>Suporte</option></select><button class="secondary" data-action="lineRole" data-id="${esc(i.id)}" data-name="${esc(i.name)}">Salvar função</button><br><span class="muted compact">${role==='primary'?'Principal':role==='paused'?'Pausada':'Contingência'}</span></td>
         <td><input class="limit" type="number" min="1" max="10000" value="${Number(i.dailyLimit)||50}" data-limit="${esc(i.id)}"></td>
         <td>${Number(i.sentToday)||0}</td><td><div class="actions">
           ${role!=='primary'?`<button data-action="primary" data-id="${esc(i.id)}">Tornar principal</button>`:''}
           ${role==='paused'?`<button data-action="resume" data-id="${esc(i.id)}">Ativar como reserva</button>`:`<button class="warn" data-action="pause" data-id="${esc(i.id)}">Pausar</button>`}
           <button class="secondary" data-action="limit" data-id="${esc(i.id)}">Salvar limite</button>
-          <button class="secondary" data-action="qr" data-id="${esc(i.id)}" data-name="${esc(i.name)}">Gerar QR</button>
+          ${!connected?`<button class="secondary" data-action="qr" data-id="${esc(i.id)}" data-name="${esc(i.name)}">Gerar QR</button>`:''}
+          ${connected?`<button class="warn" data-action="disconnect" data-id="${esc(i.id)}" data-name="${esc(i.name)}">Desconectar / trocar número</button>`:''}
+          <button class="danger" data-action="delete" data-id="${esc(i.id)}" data-name="${esc(i.name)}">Excluir linha</button>
         </div></td></tr>`}).join('')}</tbody></table>`:'Nenhuma linha cadastrada.';
     const primary=$('#primaryInstance'), fallback=$('#fallbackInstances');
     const oldPrimary=primary.value, oldFallback=new Set([...fallback.selectedOptions].map(o=>o.value));
     primary.replaceChildren(); fallback.replaceChildren();
-    for(const instance of instances){
+    for(const instance of instances.filter(item=>(item.role||'dispatch')==='dispatch')){
       const label=instance.label||instance.name;
       const primaryOption=new Option(label,instance.id,false,instance.id===oldPrimary||(!oldPrimary&&instance.operationalMode==='primary'));
       const fallbackOption=new Option(label,instance.id,false,oldFallback.has(instance.id));
       primary.add(primaryOption); fallback.add(fallbackOption);
     }
+    const retentionLine=$('#retentionInstance'),oldRetentionLine=retentionLine.value;retentionLine.replaceChildren(new Option('Todas as linhas',''));for(const instance of instances)retentionLine.add(new Option(instance.label||instance.name,instance.name));retentionLine.value=oldRetentionLine;if(oldRetentionLine&&!instances.some(instance=>instance.name===oldRetentionLine))resetRetentionPreview();
+    const testLine=$('#testInstance'),oldTestLine=testLine.value;
+    testLine.replaceChildren(new Option('Escolha uma linha conectada',''));
+    for(const instance of instances){const option=new Option(`${instance.label||instance.name}${instance.phoneNumber?' · +'+instance.phoneNumber:''} · ${stateLabel(instance.state)}`,instance.id);option.disabled=!['open','connected'].includes(instance.state)||instance.enabled===false||instance.operationalMode==='paused';testLine.add(option);}
+    testLine.value=oldTestLine;
+    if(oldTestLine&&!instances.some(instance=>instance.id===oldTestLine))resetTestSend();
   }
 
+  function resetTestSend(clear=false){
+    if(testSending)return;
+    testSendSession++;
+    testSendPreview=null;testSendRequestId='';testFinished=false;
+    $('#sendTestMessage').disabled=true;$('#sendTestMessage').textContent='Enviar uma mensagem de teste';
+    $('#testSendPreview').textContent='Preencha o número e a mensagem e clique em Conferir teste.';
+    $('#testSendNotice').textContent='';
+    if(clear){$('#testPhone').value='';$('#testMessage').value='';}
+  }
+  for(const id of ['testPhone','testMessage','testInstance','testLead','testSenderName','testContactSearch'])$('#'+id).addEventListener('input',()=>resetTestSend());
+  async function loadTestContacts(){
+    const generation=++testContactsGeneration,model=models.find(item=>item.id===$('#testModel').value),previous=$('#testLead').value;
+    try{const result=await api('/api/test-messages/contacts?'+new URLSearchParams({search:$('#testContactSearch').value.trim(),type:model?.type||''}));if(generation!==testContactsGeneration)return;
+      $('#testLead').replaceChildren(new Option('Escolha o contato para preencher o texto',''));for(const contact of result.items||[])$('#testLead').add(new Option(`${contact.name||'Sem nome'}${contact.plate?' · '+contact.plate:''}`,contact.id));
+      const available=(result.items||[]).some(contact=>contact.id===previous);$('#testLead').value=available?previous:'';
+      if(!result.items?.length)$('#testSendNotice').textContent='Nenhum contato encontrado. Confira o nome, a placa e o tipo do modelo.';
+      else if(result.total>50)$('#testSendNotice').textContent='Mostrando os primeiros 50 contatos. Busque pelo nome ou placa para encontrar outro.';
+    }catch(error){if(generation===testContactsGeneration)$('#testSendNotice').textContent=error.message;}
+  }
+  $('#searchTestContacts').onclick=()=>{resetTestSend();return loadTestContacts();};
+  $('#testModel').onchange=()=>{resetTestSend();const model=models.find(item=>item.id===$('#testModel').value);$('#testMessage').readOnly=Boolean(model);$('#testMessage').value=model?.template||'';return loadTestContacts();};
+  $('#newTestMessage').onclick=()=>{if(testFinished&&!confirm('Antes de repetir um teste, confira o celular destinatário. Preparar uma nova mensagem?'))return;resetTestSend();};
+  $('#copyTestPreview').onclick=()=>{if($('#messagePreview').className!=='preview'){$('#testSendNotice').textContent='Gere a prévia em Preparar remessa antes de copiá-la.';return;}resetTestSend();$('#testModel').value='';$('#testMessage').readOnly=false;$('#testMessage').value=$('#messagePreview').textContent;$('#testSendNotice').textContent='Prévia copiada. Informe seu número e confira o teste.';};
+  $('#previewTestSend').onclick=async()=>{
+    if(testSending)return;
+    resetTestSend();const generation=++testSendSession;
+    const model=models.find(item=>item.id===$('#testModel').value);
+    const input={instanceId:$('#testInstance').value,phone:$('#testPhone').value.trim(),message:$('#testMessage').value.trim(),...(model?{modelId:model.id,modelVersion:model.version}:{}),leadId:$('#testLead').value,senderName:$('#testSenderName').value.trim()};
+    try{if(model&&editorDirty&&$('#modelEditor').value===model.id)throw new Error('Salve as alterações do modelo em Modelos de mensagem → Salvar modelo. Depois confira o teste novamente.');const preview=await api('/api/test-messages/preview',{method:'POST',body:JSON.stringify(input)});
+      if(generation!==testSendSession||input.instanceId!==$('#testInstance').value||input.phone!==$('#testPhone').value.trim()||input.message!==$('#testMessage').value.trim()||input.leadId!==$('#testLead').value||input.senderName!==$('#testSenderName').value.trim()||(input.modelId||'')!==$('#testModel').value)return;
+      testSendPreview=preview;testSendRequestId=crypto.randomUUID();
+      $('#testMessage').value=preview.message;
+      $('#testSendPreview').textContent=`De: ${preview.label}\nPara: +${preview.phone}\n\n${preview.message}`;
+      $('#sendTestMessage').disabled=false;$('#testSendNotice').textContent='Confira o destinatário e o texto. O envio será de uma única mensagem.';
+    }catch(error){if(generation===testSendSession)$('#testSendNotice').textContent=error.message;}
+  };
+  $('#sendTestMessage').onclick=async()=>{
+    if(testSending||testFinished||!testSendPreview||!testSendRequestId)return;
+    const preview=testSendPreview;
+    if(!confirm(`Enviar UMA mensagem de teste para +${preview.phone}, pela linha ${preview.label}?`))return;
+    const generation=testSendSession;testSending=true;$('#testSendControls').disabled=true;$('#sendTestMessage').disabled=true;$('#newTestMessage').disabled=true;
+    $('#testSendNotice').textContent='Enviando teste. Aguarde a confirmação.';
+    try{const result=await api('/api/test-messages/send',{method:'POST',body:JSON.stringify({instanceId:preview.instanceId,phone:preview.phone,message:preview.message,requestId:testSendRequestId,confirmed:true})});
+      if(generation!==testSendSession)return;
+      testFinished=true;
+      $('#testSendNotice').textContent=result.status==='sent'?'Mensagem de teste aceita pelo WhatsApp. Confira o recebimento no celular destinatário.':result.error||'Confira o celular destinatário antes de repetir.';
+    }catch(error){if(generation!==testSendSession)return;$('#testSendNotice').textContent=error.message+' Confira o celular antes de tentar novamente.';$('#sendTestMessage').textContent='Conferir resultado do teste';}
+    finally{testSending=false;$('#testSendControls').disabled=false;$('#newTestMessage').disabled=false;$('#sendTestMessage').disabled=testFinished||!testSendPreview;}
+  };
+  $('#checkConnections').onclick=async()=>{const button=$('#checkConnections');if(button.disabled)return;button.disabled=true;try{await api('/api/instances/refresh',{method:'POST'});await load('Conexões e números atualizados.');}catch(error){notice(error.message,'error');}finally{button.disabled=false;}};
+
   function renderLeadDetail() {
-    const chosen=selected();
-    $('#selectionInfo').textContent=chosen.length?`${chosen.length} lead(s) selecionado(s).`:'Nenhum lead selecionado.';
-    if(chosen.length!==1){ $('#leadDetail').className='lead-detail muted'; $('#leadDetail').textContent=chosen.length?'Selecione somente um lead para revisar os detalhes e gerar a prévia.':'Selecione um lead para revisar os dados e gerar a prévia.'; return; }
+    const chosen=selected(),selectedCount=selectedLeadIds.size;
+    $('#selectionInfo').textContent=(selectedCount?`${selectedCount} lead(s) selecionado(s).`:'Nenhum lead selecionado.')+(reviewNeedsRefresh?' Atualize a seleção para conferir os contatos.':'');
+    if(selectedCount!==1||chosen.length!==1){ $('#leadDetail').className='lead-detail muted'; $('#leadDetail').textContent=selectedCount===1?'O contato selecionado está em outra página. Abra a página dele para revisar e gerar a prévia.':selectedCount?'Selecione somente um lead desta página para revisar os detalhes e gerar a prévia.':'Selecione um lead para revisar os dados e gerar a prévia.'; return; }
     const lead=chosen[0];
     $('#leadDetail').className='lead-detail';
     $('#leadDetail').innerHTML=`<strong>${esc(lead.name||'Sem nome')}</strong><br>
       <span class="muted">Origem: ${esc(lead.sourceId||lead.sourceKey||'não informada')}</span><br>
       <span>Tipo: ${esc(lead.type||'não informado')} · Situação: ${esc(permissionLabel(lead.contactPermission))}</span><br>
       <span>Multa: ${esc(lead.infractionDescription||'descrição não informada')}</span><br>
+      ${lead.descriptionNeedsReview?'<span class="bad">Descrição abreviada da origem: precisa de conferência antes de usar na mensagem.</span><br>':''}
+      <span>Código: ${esc(infractionCodeLabel(lead.infractionCode)||'não informado')} · Placa: ${esc(lead.plate||'não informada')} · Data da infração: ${esc(lead.infractionDate||'não informada')}</span><br>
       <span class="muted">Telefones protegidos: ${esc((lead.phones||[]).join(', ')||'nenhum')}</span>`;
   }
 
   function renderLeads() {
-    $('#leads').className=leads.length?'':'empty';
-    $('#leads').innerHTML=leads.length?`<table><thead><tr><th></th><th>Nome</th><th>Ocorrência</th><th>Telefone</th><th>Situação</th><th>Origem</th></tr></thead><tbody>${leads.map(lead=>`<tr>
+    const oldFile=$('#sourceFileFilter').value;
+    $('#sourceFileFilter').replaceChildren(new Option('Todos os arquivos',''));
+    if(reviewFacets){const names=new Map();for(const source of reviewFacets.sources||[])names.set(source.sourceFile,(names.get(source.sourceFile)||0)+1);for(const source of reviewFacets.sources||[]){const name=source.sourceFile||'Sem arquivo identificado',batch=names.get(source.sourceFile)>1&&source.sourceBatchId?` · lote ${source.sourceBatchId.slice(-8)}`:'';$('#sourceFileFilter').add(new Option(`${name}${batch} · ${numberLabel(source.count)} contato(s)`,source.key));}if(oldFile&&!(reviewFacets.sources||[]).some(source=>source.key===oldFile))$('#sourceFileFilter').add(new Option('Arquivo selecionado (sem registros)',oldFile));}
+    else{const fileGroups=[...new Set(leads.map(sourceFileValue))].sort();for(const key of fileGroups){const lead=leads.find(item=>sourceFileValue(item)===key);const file=lead.sourceFile||'Sem arquivo identificado';const duplicates=fileGroups.filter(value=>leads.find(item=>sourceFileValue(item)===value)?.sourceFile===lead.sourceFile).length;$('#sourceFileFilter').add(new Option(file+(duplicates>1&&lead.sourceBatchId?` · lote ${lead.sourceBatchId.slice(-8)}`:''),key));}}
+    $('#sourceFileFilter').value=oldFile;
+    const oldFilter=$('#infractionFilter').value;
+    $('#infractionFilter').replaceChildren(new Option('Todas as infrações',''));
+    if(reviewFacets){for(const code of reviewFacets.codes||[])if(code.code)$('#infractionFilter').add(new Option(`${code.label||code.code} · ${numberLabel(code.count)} contato(s)`,code.code));if(oldFilter&&!(reviewFacets.codes||[]).some(code=>code.code===oldFilter))$('#infractionFilter').add(new Option(infractionCodeLabel(oldFilter)+' (sem registros)',oldFilter));}
+    else for(const code of [...new Set(leads.map(lead=>infractionCodeLabel(lead.infractionCode)).filter(Boolean))].sort()) $('#infractionFilter').add(new Option(code,code));
+    $('#infractionFilter').value=oldFilter;
+    const visible=visibleLeads();
+    if(!reviewFacets){const visibleIds=new Set(visible.map(lead=>lead.id));for(const id of selectedLeadIds)if(!visibleIds.has(id))selectedLeadIds.delete(id);}
+    $('#leads').className=visible.length?'':'empty';
+    $('#leads').innerHTML=visible.length?`<table><thead><tr><th></th><th>Nome</th><th>Ocorrência</th><th>Telefone</th><th>Situação</th><th>Origem</th></tr></thead><tbody>${visible.map(lead=>`<tr>
       <td><input class="checkbox" type="checkbox" data-lead-id="${esc(lead.id)}" ${selectedLeadIds.has(lead.id)?'checked':''} aria-label="Selecionar ${esc(lead.name||'lead')}"></td>
       <td><strong>${esc(lead.name||'Sem nome')}</strong><br><span class="muted">${esc(lead.classification||lead.type||'')}</span></td>
-      <td>${esc(lead.infractionDescription||lead.processNumber||'Não informada')}</td>
+      <td><strong>${esc(infractionCodeLabel(lead.infractionCode)||lead.processNumber||'')}</strong><br>${esc(lead.infractionDescription||'Não informada')}<br><span class="muted">${esc(lead.plate||'')} ${esc(lead.infractionDate||'')}</span></td>
       <td>${esc((lead.phones||[]).join(', ')||'Não informado')}</td>
       <td><span class="pill ${lead.contactPermission==='approved'?'ok':lead.contactPermission==='blocked'?'bad':'warn'}">${esc(permissionLabel(lead.contactPermission))}</span></td>
-      <td>${esc(lead.sourceId||lead.sourceKey||'')}</td></tr>`).join('')}</tbody></table>`:'Nenhum lead sincronizado ainda. Abra o LexRadar, mantenha o conector ativo e aguarde a primeira sincronização.';
+      <td>${esc(lead.sourceFile||lead.sourceId||lead.sourceKey||'')}</td></tr>`).join('')}</tbody></table>`:leads.length?'Nenhum lead corresponde ao filtro.':'Nenhum lead sincronizado ainda. Abra o LexRadar, mantenha o conector ativo e aguarde a primeira sincronização.';
     renderLeadDetail();
+    pageControls('review',reviewPagination||{page:1,totalPages:1,total:visible.length});
   }
 
   function renderCampaigns() {
@@ -269,21 +628,41 @@
     $('#campaigns').className=campaigns.length?'':'empty';
     $('#campaigns').innerHTML=campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campanha</th><th>Estado</th><th>Roteamento</th><th>Execução</th><th>Ação</th></tr></thead><tbody>${campaigns.map(c=>{
       const primary=instances.find(i=>i.id===(c.primaryInstanceId||(c.instanceIds||[])[0]));
-      return `<tr><td><strong>${esc(c.name)}</strong><br><span class="muted">${esc(c.senderName||'sem atendente')}</span></td><td>${esc(c.status)}</td><td>Principal: ${esc(primary?.label||primary?.name||'não definida')}<br><span class="muted">Failover: ${c.failoverMode==='automatic'?'automático':'manual'}</span></td><td>${esc(c.runtimeStatus||'ready')}</td><td>${c.status==='draft'?`<button data-campaign-action="activate" data-id="${esc(c.id)}">Ativar com selecionados</button>`:'—'}</td></tr>`}).join('')}</tbody></table></div>`:'Nenhuma campanha criada.';
+      return `<tr><td><strong>${esc(c.name)}</strong><br><span class="muted">${esc(c.senderName||'sem atendente')}</span></td><td>${esc(remittanceStatusLabel(c.status))}</td><td>${c.routingMode==='round_robin'?'Rodízio entre linhas':'Principal: '+esc(primary?.label||primary?.name||'não definida')}<br><span class="muted">Failover: ${c.failoverMode==='automatic'?'automático':'manual'}</span></td><td>${esc(c.runtimeStatus||'ready')}</td><td>${c.status==='draft'?`<button data-campaign-action="activate" data-id="${esc(c.id)}">Ativar com selecionados</button>`:c.status==='active'?`<button class="warn" data-campaign-action="pause" data-id="${esc(c.id)}">Pausar</button>`:c.status==='paused'?`<button data-campaign-action="resume" data-id="${esc(c.id)}">Retomar fila</button>`:'—'}</td></tr>`}).join('')}</tbody></table></div>`:'Nenhuma campanha criada.';
   }
 
-  function render() { renderSummary(); renderInstances(); renderLeads(); renderCampaigns(); }
+  function render() { renderSummary(); renderInstances(); renderLeads(); renderCampaigns(); renderModels(); }
+  const reviewFilters = () => ({sourceKey:$('#sourceFileFilter').value||'all',infractionCode:$('#infractionFilter').value});
+  const reviewFilterSignature = () => JSON.stringify(reviewFilters());
+  const reviewGuard = () => {if(reviewNeedsRefresh)throw new Error('Atualize a seleção e confira os contatos antes de confirmar novamente.');return reviewFacets&&reviewImportStamp?{importRevision:reviewImportStamp,...reviewFilters()}:undefined;};
+  function setReviewLoading(loading){reviewLoading=loading;$('#selectAll').disabled=loading;$('#selectFiltered').disabled=loading;$('#refreshReviewSelection').disabled=loading;for(const id of ['approveLeads','reviewLeads','blockLeads'])$('#'+id).disabled=loading||reviewNeedsRefresh;if(loading){$('#reviewPrevious').disabled=true;$('#reviewNext').disabled=true;}else pageControls('review',reviewPagination||{page:1,totalPages:1,total:leads.length});}
+  function reviewConflict(error){if(error.status!==409)return;reviewNeedsRefresh=true;error.message+=' Use “Atualizar seleção” junto aos contatos; depois revise e confirme novamente. Nenhuma ação será repetida automaticamente.';expansionNotice('reviewNotice',error.message,true);renderLeadDetail();setReviewLoading(reviewLoading);}
+  async function applyReviewData(data,generation,fallbackRevision=null,forceRevalidation=false){
+    const paged=!Array.isArray(data)&&Boolean(data?.facets),revision=data?.importRevision??fallbackRevision;
+    if(paged&&selectedLeadIds.size&&(forceRevalidation||reviewNeedsRefresh||reviewImportStamp!==null&&revision!==null&&revision!==reviewImportStamp)){let allowed;try{const selection=await api('/api/review/selection?'+queryString(reviewFilters()));if(!Array.isArray(selection.ids))throw new Error('Não foi possível conferir a seleção após a atualização da base.');allowed=new Set(selection.ids);}catch(e){if(generation===reviewGeneration){reviewNeedsRefresh=true;renderLeadDetail();}throw e;}if(generation!==reviewGeneration)return false;for(const id of selectedLeadIds)if(!allowed.has(id))selectedLeadIds.delete(id);}
+    if(generation!==reviewGeneration)return false;leads=Array.isArray(data)?data:(data.items||data.leads||[]);reviewFacets=paged?data.facets:null;reviewPagination=paged?data.pagination:null;if(reviewPagination)reviewPage=reviewPagination.page||reviewPage;if(revision!==null)reviewImportStamp=revision;reviewNeedsRefresh=false;return true;
+  }
+  async function loadReviewPage(forceRevalidation=false){
+    if(!canManage()||!expansionAllowed())return;const generation=++reviewGeneration;setReviewLoading(true);resetPreview();leads=[];$('#leads').className='empty';$('#leads').textContent='Carregando a página de contatos…';renderLeadDetail();expansionNotice('reviewNotice','Consultando a página do filtro selecionado…');
+    try{const data=await api('/api/review/leads?'+queryString({...reviewFilters(),page:reviewPage,pageSize:50}));if(generation!==reviewGeneration)return false;if(await applyReviewData(data,generation,null,forceRevalidation)){if(reviewPagination?.totalPages&&reviewPage>reviewPagination.totalPages){reviewPage=reviewPagination.totalPages;return await loadReviewPage(forceRevalidation);}renderLeads();expansionNotice('reviewNotice',`${numberLabel(reviewPagination?.total??leads.length)} contato(s) neste filtro. A página mostra até 50; a seleção pode incluir outras páginas.`);return true;}return false;}
+    catch(e){if(generation===reviewGeneration){renderLeads();expansionNotice('reviewNotice',e.message,true);}return false;}finally{if(generation===reviewGeneration)setReviewLoading(false);}
+  }
+  async function refreshReviewSelection(){if(!canManage()||!expansionAllowed())return;const previous=selectedLeadIds.size;if(await loadReviewPage(true)){const removed=previous-selectedLeadIds.size;expansionNotice('reviewNotice',`Contatos atualizados. ${numberLabel(selectedLeadIds.size)} contato(s) continuam selecionado(s).${removed>0?' '+numberLabel(removed)+' contato(s) que saíram do filtro foram retirados da seleção.':''} Confira os contatos e confirme novamente quando estiver pronto. Nenhuma aprovação ou ativação foi repetida.`);}}
+  $('#refreshReviewSelection').onclick=refreshReviewSelection;
   async function load(message='Painel atualizado.') {
-    const [statusResult,leadResult]=await Promise.all([api('/api/status'),api('/api/leads')]);
-    state=statusResult; leads=Array.isArray(leadResult)?leadResult:(leadResult.leads||[]);
-    const validIds=new Set(leads.map(lead=>lead.id)); for(const id of selectedLeadIds) if(!validIds.has(id)) selectedLeadIds.delete(id);
-    render(); notice(message,'success');
+    attendanceLoggedOut=false;
+    const generation=++reviewGeneration;setReviewLoading(true);
+    try{const [statusResult,leadResult,modelResult,variableResult]=await Promise.all([api('/api/status'),api('/api/review/leads?'+queryString({...reviewFilters(),page:reviewPage,pageSize:50})),api('/api/models'),api('/api/models/variables')]);
+    models=Array.isArray(modelResult)?modelResult:(modelResult.models||[]); variables=Array.isArray(variableResult)?variableResult:(variableResult.variables||[]);
+    state=statusResult;await applyReviewData(leadResult,generation,JSON.stringify([state.lexradarIntegration?.lastSyncAt||'',state.leads?.total||0]));
+    resetPreview(); render(); applyAreaVisibility();if(generation===reviewGeneration)setReviewLoading(false); notice(message,'success'); await loadAttendance().catch(e=>attendanceNotice(e.message,true)); const settings=await api('/api/settings');$('#companyName').value=settings.companyName||'';if(activeArea!=='settings')await loadTemperatureSettings();await loadExpansionArea();
+    }finally{if(generation===reviewGeneration)setReviewLoading(false);}
   }
 
   async function setPermission(permission) {
     const ids=[...selectedLeadIds]; if(!ids.length)throw new Error('Selecione ao menos um lead.');
     const reason=$('#permissionReason').value.trim();
-    await api('/api/leads/permission',{method:'POST',body:JSON.stringify({ids,permission,reason})});
+    try{await api('/api/leads/permission',{method:'POST',body:JSON.stringify({ids,permission,reason,review:reviewGuard()})});}catch(e){reviewConflict(e);throw e;}
     await load(`${ids.length} lead(s) atualizado(s).`);
   }
 
@@ -294,31 +673,179 @@
   $('#token').addEventListener('input',()=>$('#authHelp').classList.toggle('hidden',Boolean(token())));
   $('#token').addEventListener('keydown',(event)=>{if(event.key==='Enter')$('#load').click()});
   $('#createInstance').onclick=async()=>{try{const name=$('#instanceName').value.trim();if(!name)throw new Error('Informe o nome da linha.');const created=await api('/api/instances',{method:'POST',body:JSON.stringify({name})});$('#instanceName').value='';const data=created?.evolution?.qrcode?.base64;if(data){$('#qr').src=data;$('#qrWrap').style.display='block'}await load('Linha criada. Escaneie o QR Code.')}catch(e){notice(e.message,'error')}};
-  $('#instances').onclick=async(event)=>{const button=event.target.closest('button[data-action]');if(!button)return;try{const {action,id,name}=button.dataset;
+  $('#instances').onclick=async(event)=>{const button=event.target.closest('button[data-action]');if(!button||button.disabled)return;try{const {action,id,name}=button.dataset;
+    if(action==='delete'){if(!confirm(`Excluir a linha ${name}? O número será desconectado e a linha sairá das opções de envio. O histórico será preservado.`))return;button.disabled=true;await api(`/api/instances/${encodeURIComponent(id)}`,{method:'DELETE'});$('#qrWrap').style.display='none';await load('Linha excluída. O histórico foi preservado.');return;}
+    if(action==='label'){const label=document.querySelector(`[data-line-label="${CSS.escape(id)}"]`).value.trim();if(!label)throw new Error('Informe um nome para identificar a linha.');await api(`/api/instances/${encodeURIComponent(id)}/configure`,{method:'POST',body:JSON.stringify({label})});}
+    if(action==='lineRole'){const role=document.querySelector(`[data-line-role="${CSS.escape(name)}"]`).value;await api(`/api/attendance/lines/${encodeURIComponent(name)}`,{method:'PUT',body:JSON.stringify({role})});}
     if(action==='primary')await api(`/api/instances/${encodeURIComponent(id)}/primary`,{method:'POST'});
     if(action==='pause')await api(`/api/instances/${encodeURIComponent(id)}/configure`,{method:'POST',body:JSON.stringify({operationalMode:'paused'})});
     if(action==='resume')await api(`/api/instances/${encodeURIComponent(id)}/configure`,{method:'POST',body:JSON.stringify({operationalMode:'standby',enabled:true})});
     if(action==='limit'){const value=Number(document.querySelector(`[data-limit="${CSS.escape(id)}"]`).value);await api(`/api/instances/${encodeURIComponent(id)}/configure`,{method:'POST',body:JSON.stringify({dailyLimit:value})})}
     if(action==='qr'){const data=await api(`/api/instances/${encodeURIComponent(name)}/qr`);const source=data.base64||data.qrcode?.base64;if(!source)throw new Error('A Evolution não retornou o QR Code.');$('#qr').src=source;$('#qrWrap').style.display='block'}
+    if(action==='disconnect'){if(!confirm('Desconectar o número desta linha? Ela ficará pausada. Para trocar o número, escaneie o novo QR Code, confira a conexão e ative a linha novamente antes de retomar os envios.'))return;$('#qrWrap').style.display='none';await api(`/api/instances/${encodeURIComponent(id)}/disconnect`,{method:'POST'});await load('Número desconectado. A linha permanece pausada até você conferir a nova conexão e ativá-la.');const data=await api(`/api/instances/${encodeURIComponent(name)}/qr`);const source=data.base64||data.qrcode?.base64;if(source){$('#qr').src=source;$('#qrCaption').textContent='Escaneie o novo número. A linha continuará pausada:';$('#qrWrap').style.display='block';}return;}
     await load('Configuração salva.');
-  }catch(e){notice(e.message,'error')}};
-  $('#leads').onchange=(event)=>{const checkbox=event.target.closest('input[data-lead-id]');if(!checkbox)return;checkbox.checked?selectedLeadIds.add(checkbox.dataset.leadId):selectedLeadIds.delete(checkbox.dataset.leadId);renderLeadDetail();};
-  $('#selectAll').onclick=()=>{leads.forEach(lead=>selectedLeadIds.add(lead.id));renderLeads();};
-  $('#clearSelection').onclick=()=>{selectedLeadIds.clear();renderLeads();};
+  }catch(e){notice(e.message,'error')}finally{button.disabled=false;}};
+  $('#leads').onchange=(event)=>{const checkbox=event.target.closest('input[data-lead-id]');if(!checkbox||reviewLoading)return;checkbox.checked?selectedLeadIds.add(checkbox.dataset.leadId):selectedLeadIds.delete(checkbox.dataset.leadId);resetPreview();renderLeadDetail();};
+  $('#selectAll').onclick=()=>{if(reviewLoading)return;visibleLeads().forEach(lead=>selectedLeadIds.add(lead.id));resetPreview();renderLeads();};
+  $('#selectFiltered').onclick=async()=>{if(reviewLoading)return;if(!reviewFacets){$('#selectAll').onclick();return;}const generation=reviewGeneration,signature=reviewFilterSignature();const button=$('#selectFiltered');button.disabled=true;try{const result=await api('/api/review/selection?'+queryString(reviewFilters()));if(generation!==reviewGeneration||signature!==reviewFilterSignature())return;if(!Array.isArray(result.ids))throw new Error('Não foi possível consultar todos os contatos deste filtro.');if(result.ids.length&&!confirm(`Selecionar todos os ${numberLabel(result.total??result.ids.length)} contatos deste filtro, incluindo as outras páginas?`))return;selectedLeadIds.clear();for(const id of result.ids)selectedLeadIds.add(id);resetPreview();renderLeads();expansionNotice('reviewNotice',`${numberLabel(selectedLeadIds.size)} contato(s) selecionado(s) em todas as páginas deste filtro.`);}catch(e){expansionNotice('reviewNotice',e.message,true);}finally{button.disabled=reviewLoading;}};
+  $('#clearSelection').onclick=()=>{selectedLeadIds.clear();resetPreview();renderLeads();};
+  function changeReviewFilter(){selectedLeadIds.clear();reviewPage=1;resetPreview();if(reviewFacets)return loadReviewPage();renderLeads();}
+  $('#sourceFileFilter').onchange=changeReviewFilter;
+  $('#infractionFilter').onchange=changeReviewFilter;
+  $('#reviewPrevious').onclick=()=>{if(!reviewLoading&&reviewPage>1){reviewPage--;return loadReviewPage();}};
+  $('#reviewNext').onclick=()=>{if(!reviewLoading&&reviewPage<(reviewPagination?.totalPages||1)){reviewPage++;return loadReviewPage();}};
+  $('#modelEditor').onchange=()=>{if(editorDirty&&!confirm('Descartar as alterações não salvas deste modelo?')){$('#modelEditor').value=$('#modelEditor').dataset.previous||'';return;}fillEditor($('#modelEditor').value);$('#modelEditor').dataset.previous=$('#modelEditor').value;};
+  for(const id of ['modelName','modelType','modelText']) $('#'+id).addEventListener('input',()=>{editorDirty=true;resetPreview();modelNotice('Alterações não salvas. Clique em Salvar modelo.');});
+  $('#variableButtons').onclick=(event)=>{const button=event.target.closest('button[data-variable]');if(!button)return;const field=$('#modelText'),text=`{{${button.dataset.variable}}}`;field.setRangeText(text,field.selectionStart,field.selectionEnd,'end');field.focus();field.dispatchEvent(new Event('input'));};
+  $('#newModel').onclick=()=>{if(editorDirty&&!confirm('Descartar as alterações não salvas?'))return;fillEditor('');$('#modelEditor').dataset.previous='';$('#modelName').focus();};
+  $('#saveModel').onclick=async()=>{if(modelSaving)return;modelSavingState(true);try{
+    const id=$('#modelEditor').value, payload={name:$('#modelName').value.trim(),type:$('#modelType').value,template:$('#modelText').value.trim()};
+    if(!payload.name||!payload.template)throw new Error('Preencha o nome e o texto completo do modelo.');
+    if(id)payload.expectedVersion=editorVersion;
+    const saved=await api(id?`/api/models/${encodeURIComponent(id)}`:'/api/models',{method:id?'PUT':'POST',body:JSON.stringify(payload)});
+    const updated=await api('/api/models');models=Array.isArray(updated)?updated:updated.models||[];editorDirty=false;renderModels();fillEditor(saved.id);$('#modelEditor').dataset.previous=saved.id;
+    $('#campaignModel').value=saved.id;modelNotice('Modelo salvo na VPS. Novas campanhas usarão este texto.');
+  }catch(e){modelNotice(e.message,true);}finally{modelSavingState(false);}};
+  $('#deleteModel').onclick=async()=>{const id=$('#modelEditor').value;if(!id)return;if(!confirm('Excluir este modelo? Campanhas já preparadas manterão seu texto.'))return;try{await api(`/api/models/${encodeURIComponent(id)}`,{method:'DELETE'});models=models.filter(model=>model.id!==id);editorDirty=false;fillEditor('');renderModels();modelNotice('Modelo excluído.');}catch(e){modelNotice(e.message,true);}};
+  $('#campaignModel').onchange=resetPreview;
+  $('#selectCampaignLines').onclick=()=>{const primary=$('#primaryInstance').value;for(const option of $('#fallbackInstances').options)option.selected=option.value!==primary;};
+  $('#senderName').addEventListener('input',resetPreview);
+  window.addEventListener('beforeunload',(event)=>{if(editorDirty||temperatureDirty){event.preventDefault();event.returnValue='';}});
   $('#approveLeads').onclick=()=>setPermission('approved').catch(e=>notice(e.message,'error'));
   $('#reviewLeads').onclick=()=>setPermission('pending_review').catch(e=>notice(e.message,'error'));
   $('#blockLeads').onclick=()=>setPermission('blocked').catch(e=>notice(e.message,'error'));
-  $('#previewMessage').onclick=async()=>{try{const chosen=selected();if(chosen.length!==1)throw new Error('Selecione exatamente um lead para gerar a prévia.');const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');const result=await api('/api/messages/preview',{method:'POST',body:JSON.stringify({leadId:chosen[0].id,senderName,continuationTemplate:$('#continuation').value.trim()})});$('#messagePreview').textContent=result.message||result.preview||result.text||'';$('#messagePreview').className='preview';notice('Prévia gerada sem criar envios.','success')}catch(e){notice(e.message,'error')}};
+  $('#previewMessage').onclick=async()=>{const generation=++previewGeneration;try{const chosen=selected();if(selectedLeadIds.size!==1||chosen.length!==1)throw new Error('Selecione exatamente um lead desta página em Leads → Revisar contatos para a próxima remessa; depois volte aqui para gerar a prévia.');const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');const result=await api('/api/messages/preview',{method:'POST',body:JSON.stringify({leadId:chosen[0].id,senderName,modelId:campaignModel().id,modelVersion:campaignModel().version})});if(generation!==previewGeneration)return;$('#messagePreview').textContent=result.message||result.preview||result.text||'';$('#messagePreview').className='preview';notice('Prévia gerada sem criar envios.','success')}catch(e){if(generation!==previewGeneration)return;$('#messagePreview').textContent=e.message;$('#messagePreview').className='preview bad';notice(e.message,'error')}};
   $('#createCampaign').onclick=async()=>{try{
     const primaryInstanceId=$('#primaryInstance').value;if(!primaryInstanceId)throw new Error('Selecione a linha principal.');
     const fallbackInstanceIds=[...$('#fallbackInstances').selectedOptions].map(option=>option.value).filter(id=>id!==primaryInstanceId);
     const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');
     const minDelayMs=Number($('#minDelay').value)*1000,maxDelayMs=Number($('#maxDelay').value)*1000;if(!minDelayMs||!maxDelayMs||maxDelayMs<minDelayMs)throw new Error('Confira os intervalos mínimo e máximo.');
     const deliverySchedule={enabled:$('#scheduleEnabled').value==='true',timeZone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],start:$('#scheduleStart').value,end:$('#scheduleEnd').value};
-    await api('/api/campaigns',{method:'POST',body:JSON.stringify({name:$('#campaignName').value.trim(),messageProfile:'infraction_first_contact',senderName,continuationTemplate:$('#continuation').value.trim(),instanceIds:[primaryInstanceId,...fallbackInstanceIds],primaryInstanceId,fallbackInstanceIds,failoverMode:$('#failoverMode').value,minDelayMs,maxDelayMs,deliverySchedule})});
+    await api('/api/campaigns',{method:'POST',body:JSON.stringify({name:$('#campaignName').value.trim(),senderName,modelId:campaignModel().id,modelVersion:campaignModel().version,instanceIds:[primaryInstanceId,...fallbackInstanceIds],primaryInstanceId,fallbackInstanceIds,failoverMode:$('#failoverMode').value,routingMode:$('#routingMode').value,minDelayMs,maxDelayMs,deliverySchedule})});
     await load('Campanha criada em rascunho. Revise e ative com os leads selecionados.');
   }catch(e){notice(e.message,'error')}};
-  $('#campaigns').onclick=async(event)=>{const button=event.target.closest('button[data-campaign-action="activate"]');if(!button)return;try{const leadIds=[...selectedLeadIds];if(!leadIds.length)throw new Error('Selecione os leads aprovados que entrarão na campanha.');if(!confirm(`Ativar esta campanha com ${leadIds.length} lead(s) selecionado(s)?`))return;await api(`/api/campaigns/${encodeURIComponent(button.dataset.id)}/activate`,{method:'POST',body:JSON.stringify({leadIds})});await load('Campanha ativada e fila preparada.')}catch(e){notice(e.message,'error')}};
-  renderOnboarding();
+  $('#campaigns').onclick=async(event)=>{const button=event.target.closest('button[data-campaign-action]');if(!button||button.disabled)return;const action=button.dataset.campaignAction;try{if(action==='activate'){const leadIds=[...selectedLeadIds];if(!leadIds.length)throw new Error('Selecione os leads aprovados que entrarão na campanha.');if(!confirm(`Ativar esta campanha com ${leadIds.length} lead(s) selecionado(s)?`))return;button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(button.dataset.id)}/activate`,{method:'POST',body:JSON.stringify({leadIds,review:reviewGuard()})});await load('Campanha ativada e fila preparada.');}else if(action==='pause'||action==='resume'){if(!confirm(action==='pause'?'Pausar os próximos envios desta campanha? Uma mensagem já em processamento pode concluir.':'Retomar os envios pendentes desta campanha? Mensagens já confirmadas não serão reenviadas.'))return;button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(button.dataset.id)}/${action}`,{method:'POST'});await load(action==='pause'?'Campanha pausada.':'Fila retomada sem recriar envios.');}}catch(e){if(action==='activate')reviewConflict(e);notice(e.message,'error');}finally{button.disabled=false;}};
+  function attendanceNotice(message,error=false){$('#attendanceNotice').textContent=message;$('#attendanceNotice').style.color=error?'var(--bad)':'var(--muted)';}
+  function lineDisplay(name){const line=(attendanceSettings.instances||state?.instances||[]).find(item=>item.name===name);return line?`${line.label||line.name}${line.phoneNumber?' · +'+String(line.phoneNumber).replace(/^\+/,''):''}`:name;}
+  function resetAttendancePaging(){attendanceListGeneration++;attendancePage=1;attendancePagination=null;conversationResponse='all';loadingOlderMessages=false;for(const button of $('#conversationResponseFilters').querySelectorAll?.('button[data-response]')||[])button.setAttribute('aria-pressed',String(button.dataset.response==='all'));}
+  function clearAttendanceSession(){testContactsGeneration++;$('#testModel').value='';$('#testSenderName').value='';$('#testContactSearch').value='';$('#testLead').replaceChildren(new Option('Escolha um contato',''));$('#testMessage').readOnly=false;testSendSession++;testSendPreview=null;testSendRequestId='';testFinished=false;$('#testPhone').value='';$('#testMessage').value='';$('#testSendPreview').textContent='Preencha o número e a mensagem e clique em Conferir teste.';$('#testSendNotice').textContent='';$('#sendTestMessage').disabled=true;attendanceLoggedOut=true;conversationGeneration++;resetAttendancePaging();recordingStream?.getTracks().forEach(track=>track.stop());if(recorder?.state==='recording'){recorder.onstop=null;recorder.stop();}recorder=null;recordingStream=null;recordedBlob=null;recordingConversation=null;activeConversation=null;claimedConversation='';conversations=[];attendanceRequests.clear();attendanceSettings={attendanceEnabled:false};$('#attendanceText').value='';$('#attendanceAudio').value='';$('#recordedAudioPreview').removeAttribute('src');$('#recordedAudioPreview').classList.add('hidden');$('#sendRecordedAudio').classList.add('hidden');$('#stopAudio').classList.add('hidden');$('#recordAudio').classList.remove('hidden');$('#newConversationPhone').value='';$('#newConversationName').value='';$('#conversationSearch').value='';$('#conversationLine').replaceChildren(new Option('Todas as linhas',''));$('#newConversationLine').replaceChildren(new Option('Escolha atendimento ou suporte',''));$('#forwardLine').replaceChildren(new Option('Escolha atendimento ou suporte',''));renderConversation();attendanceNotice('Entre com seu usuário para consultar a central.');}
+  function attendanceButtons(){const disabled=!activeConversation||claimedConversation!==activeConversation.id||!attendanceSettings.attendanceEnabled||sendingAttendance;$('#attendanceSend').disabled=disabled;$('#attendanceSendAudio').disabled=disabled;$('#attendanceSendAttachment').disabled=disabled;$('#attendanceForward').disabled=disabled;$('#recordAudio').disabled=disabled;$('#sendRecordedAudio').disabled=disabled||!recordedBlob;$('#attendanceText').disabled=sendingAttendance;$('#attendanceAudio').disabled=sendingAttendance;$('#attendanceAttachment').disabled=sendingAttendance;$('#releaseConversation').disabled=!activeConversation||claimedConversation!==activeConversation.id;$('#claimConversation').disabled=!activeConversation||sendingAttendance;$('#conversationAssignment').textContent=activeConversation?(claimedConversation===activeConversation.id?'Atendimento assumido por você.':'Assuma o atendimento para responder.') : '';}
+  function renderConversations(){
+    const search=$('#conversationSearch').value.trim().toLocaleLowerCase('pt-BR'),line=$('#conversationLine').value;
+    const visible=attendancePagination?conversations:conversations.filter(item=>(!line||item.instance===line)&&(!search||[item.displayName,item.leadContext?.displayName,item.plate,item.name,item.phone,item.lastMessage?.text||item.lastMessage].join(' ').toLocaleLowerCase('pt-BR').includes(search)));
+    $('#conversationList').className=visible.length?'':'empty';
+    $('#conversationUnread').textContent=numberLabel(conversations.reduce((sum,item)=>sum+count(item.unread),0))+' não lidas nesta página';pageControls('attendance',attendancePagination||{page:1,totalPages:1,total:conversations.length});
+    $('#conversationList').innerHTML=visible.length?visible.map(item=>{const lastMessageAt=item.lastMessageAt||(item.lastMessage&&typeof item.lastMessage==='object'?(item.lastMessage.originalAt||item.lastMessage.at):'');return `<button class="conversation-item secondary ${activeConversation?.id===item.id?'active':''}" data-conversation="${esc(item.id)}"><strong>${esc(item.displayName||item.leadContext?.displayName||item.name||item.phone)}</strong> ${item.unread?'<span class="pill ok">'+Number(item.unread)+' nova(s)</span>':''}<br><span class="muted compact">${esc(lineDisplay(item.instance))}</span><br>${esc(String(item.lastMessage?.text||item.lastMessage||'').slice(0,100))}<br><span class="muted compact">${esc(lastMessageAt?safeDate(lastMessageAt):'Horário indisponível')}</span><br>${temperatureBadge(item.temperature||item.leadContext?.temperature)} ${item.responded||item.leadContext?.responded?'<span class="pill ok">Respondeu</span>':'<span class="muted compact">Sem resposta</span>'}</button>`;}).join(''):'Nenhuma conversa encontrada.';
+  }
+  function mergeConversation(page,{older=false,reset=false}={}){
+    if(reset||!activeConversation||activeConversation.id!==page.id)return page;
+    const previous=activeConversation,oldPagination=previous.messagePagination,newPagination=page.messagePagination;
+    if((page.historyRevision||0)<(previous.historyRevision||0))return previous;
+    if((page.historyRevision||0)>(previous.historyRevision||0)||newPagination?.total===0)return page;
+    if(newPagination&&oldPagination&&newPagination.total<oldPagination.total)return page;
+    const existingIds=new Set((previous.messages||[]).map(message=>message.id)),hasOverlap=(page.messages||[]).some(message=>existingIds.has(message.id));
+    const merged=new Map();for(const message of older?[...(page.messages||[]),...(previous.messages||[])]:[...(previous.messages||[]),...(page.messages||[])])merged.set(message.id,message);
+    const messages=[...merged.values()].sort((a,b)=>(Date.parse(a.originalAt||a.at)||0)-(Date.parse(b.originalAt||b.at)||0));
+    const messagePagination=older||(!hasOverlap&&newPagination?.hasMore)?newPagination:oldPagination?{...oldPagination,total:newPagination?.total??oldPagination.total}:newPagination;
+    return {...previous,...page,leadContext:page.leadContext||previous.leadContext,messages,...(messagePagination?{messagePagination}:{})};
+  }
+  const conversationPath=(id,action='')=>'/api/attendance/conversations/'+encodeURIComponent(id)+(action?'/'+action:'')+'?limit=50';
+  function clearPurgedSelection(page){if(!page.historyClearedAt||page.messages?.length)return false;conversationGeneration++;activeConversation=null;claimedConversation='';loadingOlderMessages=false;recordedBlob=null;$('#attendanceText').value='';$('#attendanceAudio').value='';$('#attendanceAttachment').value='';$('#recordedAudioPreview').classList.add('hidden');$('#sendRecordedAudio').classList.add('hidden');renderConversation();attendanceNotice('O histórico desta conversa foi apagado do painel.');return true;}
+  async function refreshAfterRetention(){const generation=++conversationGeneration;attendanceListGeneration++;loadingOlderMessages=false;if(activeConversation){const id=activeConversation.id,page=await api(conversationPath(id));if(attendanceLoggedOut||generation!==conversationGeneration||activeConversation?.id!==id)return;if(!clearPurgedSelection(page)){activeConversation=page;renderConversation();}}if(!attendanceLoggedOut)await loadAttendance(true);}
+  async function refreshConversation(id){const generation=conversationGeneration,page=await api(conversationPath(id));if(attendanceLoggedOut||generation!==conversationGeneration||activeConversation?.id!==id)return;if(clearPurgedSelection(page))return;activeConversation=mergeConversation(page);renderConversation({preserveScroll:true});}
+  function renderConversation({preserveScroll=false,prepend=false}={}){
+    const viewport=$('#conversationMessages'),oldTop=viewport.scrollTop||0,oldHeight=viewport.scrollHeight||0,wasAtBottom=oldTop+(viewport.clientHeight||0)>=oldHeight-35;
+    for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls.clear();
+    const item=activeConversation;$('#conversationTitle').textContent=item?(item.displayName||item.leadContext?.displayName||item.name||item.phone):'Selecione uma conversa';$('#conversationOrigin').textContent=item?`Linha: ${lineDisplay(item.instance)}. A resposta sairá por esta linha.`:'';
+    const messageStatus={sent:'Enviada',delivered:'Entregue',read:'Lida',sending:'Enviando',unknown:'Envio não confirmado',received:'Recebida'};
+    $('#conversationMessages').innerHTML=(item?.messages||[]).map(message=>`<div data-message-id="${esc(message.id)}" class="chat-message ${message.direction==='outbound'?'outbound':''}">${esc(message.text||(message.type==='audio'?'Mensagem de áudio':['image','document'].includes(message.type)?message.fileName||message.filename||'Arquivo recebido':'Mensagem recebida'))}${message.type==='audio'&&message.mediaKey?`<br><button class="secondary" data-audio-message="${esc(message.id)}">Ouvir áudio</button>`:['image','document'].includes(message.type)&&message.mediaKey?`<br><button class="secondary" data-media-message="${esc(message.id)}">Baixar ${message.type==='image'?'imagem':'arquivo'}</button>`:''}<small>${esc(message.at?safeDate(message.at):'Horário indisponível')} · ${esc(messageStatus[message.status]||message.status||'')}</small></div>`).join('');
+    const context=item?.leadContext;$('#conversationLeadContext').innerHTML=item?`<dl class="context-list">${[['Identificação',context?.displayName||item.displayName||item.name||'Não informada'],['Telefone',item.phone||context?.phone||'Não informado'],['Origem',context?.source||context?.sourceFile||'Não identificada'],['Data de envio',outboundDate(context?.sentAt)],['Tipo',context?.typeLabel||'Não informado'],['Remessa',context?.remittanceId||'Não vinculada']].map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}<div><dt>Temperatura</dt><dd>${temperatureBadge(context?.temperature||item.temperature)}</dd></div><div><dt>Situação</dt><dd><span class="pill ${context?.responded||item.responded?'ok':''}">${context?.responded||item.responded?'Respondeu':'Sem resposta'}</span></dd></div></dl>`:'Selecione uma conversa para conferir o contato e a remessa.';
+    const messages=$('#conversationMessages');messages.scrollTop=prepend?oldTop+Math.max(0,(messages.scrollHeight||0)-oldHeight):preserveScroll&&!wasAtBottom?oldTop:messages.scrollHeight;$('#olderConversationMessages').disabled=!item?.messagePagination?.hasMore||loadingOlderMessages;$('#conversationHistoryInfo').textContent=item?`${numberLabel(item.messages?.length)} de ${numberLabel(item.messagePagination?.total??item.messages?.length)} mensagens carregadas.`:'';attendanceButtons();renderConversations();
+  }
+  async function loadAttendance(background=false){
+    if(attendanceLoggedOut)return;
+    const generation=conversationGeneration,listGeneration=++attendanceListGeneration;const [items,settings]=await Promise.all([api('/api/attendance/conversations?'+queryString({page:attendancePage,pageSize:50,response:conversationResponse,instance:$('#conversationLine').value,search:$('#conversationSearch').value.trim()})),api('/api/attendance/settings')]);if(attendanceLoggedOut||generation!==conversationGeneration||listGeneration!==attendanceListGeneration)return;conversations=Array.isArray(items)?items:(items.items||items.conversations||[]);attendancePagination=Array.isArray(items)?null:items.pagination||null;attendanceSettings=settings;renderOnboarding();
+    if(attendancePagination?.totalPages&&attendancePage>attendancePagination.totalPages){attendancePage=attendancePagination.totalPages;return loadAttendance(background);}
+    renderConversations();attendanceButtons();
+    if(activeConversation&&!loadingOlderMessages&&document.hasFocus()&&recorder?.state!=='recording'){
+      const id=activeConversation.id,detail=await api(conversationPath(id));if(attendanceLoggedOut||activeConversation?.id!==id||generation!==conversationGeneration)return;
+      if(clearPurgedSelection(detail))return;
+      const merged=mergeConversation(detail);if((JSON.stringify(merged.messages)!==JSON.stringify(activeConversation.messages)||JSON.stringify(merged.leadContext)!==JSON.stringify(activeConversation.leadContext))&&![...$('#conversationMessages').querySelectorAll('audio')].some(player=>!player.paused)){activeConversation=merged;renderConversation({preserveScroll:true});}
+      if(detail.unread){await api(conversationPath(id,'read'),{method:'POST'});const summary=conversations.find(item=>item.id===id);if(summary)summary.unread=0;renderConversations();}
+      if(claimedConversation===id&&Date.parse(detail.assignment?.expiresAt||'')-Date.now()<60000){try{const renewed=await api(conversationPath(id,'claim'),{method:'POST'});if(activeConversation?.id===id)activeConversation=mergeConversation(renewed);}catch(e){claimedConversation='';attendanceButtons();attendanceNotice(e.message,true);}}
+    }
+    if(background)return;
+    const lines=settings.instances||state?.instances||[];const old=$('#conversationLine').value;$('#conversationLine').replaceChildren(new Option('Todas as linhas',''));for(const item of lines)$('#conversationLine').add(new Option(lineDisplay(item.name),item.name));$('#conversationLine').value=old;
+    $('#forwardLine').replaceChildren(new Option('Escolha atendimento ou suporte',''));for(const line of lines.filter(item=>['attendance','support'].includes(item.role)))$('#forwardLine').add(new Option(lineDisplay(line.name),line.name));
+    $('#newConversationLine').replaceChildren(new Option('Escolha atendimento ou suporte',''));for(const line of lines.filter(item=>['attendance','support'].includes(item.role)))$('#newConversationLine').add(new Option(lineDisplay(line.name),line.name));
+    for(const [id,role] of [['autoRoleDispatch','dispatch'],['autoRoleAttendance','attendance'],['autoRoleSupport','support']])$('#'+id).checked=(settings.autoReplyRoles||['dispatch']).includes(role);
+    $('#autoReplyEnabled').checked=Boolean(settings.autoReplyEnabled);$('#autoReplyText').value=settings.autoReplyText||'';$('#autoReplyCooldown').value=settings.cooldownHours||24;
+    attendanceNotice(settings.attendanceEnabled?'Central disponível.':'Envios da central desligados. Você pode consultar as conversas e configurar a central.');renderConversations();attendanceButtons();
+  }
+  async function openConversation(id){
+    if(attendanceLoggedOut)throw new Error('Entre na central para consultar as conversas.');if(recorder?.state==='recording')throw new Error('Pare a gravação antes de trocar de conversa.');recordedBlob=null;$('#recordedAudioPreview').classList.add('hidden');$('#sendRecordedAudio').classList.add('hidden');const generation=++conversationGeneration;loadingOlderMessages=false;const item=await api(conversationPath(id));if(generation!==conversationGeneration)return;activeConversation=item;claimedConversation='';$('#attendanceText').value='';$('#attendanceAudio').value='';$('#attendanceAttachment').value='';await api(conversationPath(id,'read'),{method:'POST'});const summary=conversations.find(c=>c.id===id);if(summary)summary.unread=0;renderConversation();
+    try{const claimed=await api(conversationPath(id,'claim'),{method:'POST'});if(generation!==conversationGeneration)return;activeConversation=mergeConversation(claimed);claimedConversation=id;renderConversation({preserveScroll:true});}catch(e){attendanceNotice(e.message,true);}
+  }
+  $('#olderConversationMessages').onclick=async()=>{if(!activeConversation?.messagePagination?.hasMore||loadingOlderMessages)return;const id=activeConversation.id,generation=conversationGeneration,before=activeConversation.messagePagination.nextBefore;loadingOlderMessages=true;$('#olderConversationMessages').disabled=true;try{const older=await api(conversationPath(id)+'&before='+encodeURIComponent(before));if(attendanceLoggedOut||generation!==conversationGeneration||activeConversation?.id!==id)return;activeConversation=mergeConversation(older,{older:true});renderConversation({prepend:true});}catch(e){if(generation!==conversationGeneration)return;if(e.status===409){try{const newest=await api(conversationPath(id));if(attendanceLoggedOut||generation!==conversationGeneration||activeConversation?.id!==id)return;activeConversation=newest;renderConversation({preserveScroll:true});attendanceNotice('O histórico mudou após uma limpeza. A conversa foi atualizada; carregue as mensagens anteriores novamente.',true);}catch(refreshError){if(generation===conversationGeneration)attendanceNotice('O histórico mudou. Não foi possível atualizar a conversa: '+refreshError.message,true);}}else attendanceNotice(e.message,true);}finally{if(generation===conversationGeneration){loadingOlderMessages=false;$('#olderConversationMessages').disabled=!activeConversation?.messagePagination?.hasMore;}}};
+  function readAudio(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('Não foi possível ler o áudio.'));reader.readAsDataURL(file);});}
+  const attachmentTypes={pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',txt:'text/plain',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+  async function sendAttendance(audio=false,attachment=false){
+    if(!activeConversation||sendingAttendance)return;const id=activeConversation.id;
+    try{if(!attendanceSettings.attendanceEnabled)throw new Error('Envios da central desligados.');if(claimedConversation!==id)throw new Error('Assuma o atendimento antes de responder.');sendingAttendance=true;attendanceButtons();const payload={};
+      if(audio||attachment){const file=$(attachment?'#attendanceAttachment':'#attendanceAudio').files?.[0];if(!file)throw new Error(attachment?'Escolha um documento ou imagem.':'Escolha um arquivo de áudio.');if(file.size>6*1024*1024)throw new Error('O arquivo deve ter no máximo 6 MB.');
+        if(attachment){const extension=file.name.split('.').pop().toLowerCase(),mimeType=attachmentTypes[extension];if(!mimeType)throw new Error('Escolha PDF, PNG, JPEG, WebP, TXT, DOCX ou XLSX.');payload.attachment={base64:await readAudio(file),mimeType,fileName:file.name};const caption=$('#attendanceText').value.trim();if(caption)payload.text=caption;}
+        else{if(!file.type.startsWith('audio/'))throw new Error('Escolha um arquivo de áudio válido.');payload.audio={base64:await readAudio(file),mimeType:file.type};}
+      }else{payload.text=$('#attendanceText').value.trim();if(!payload.text)throw new Error('Escreva uma resposta.');}
+      if(activeConversation?.id!==id||attendanceLoggedOut)throw new Error('A conversa mudou. Confira o destinatário e envie novamente.');
+      const requestKey=id+'|'+JSON.stringify(payload);payload.requestId=requestIdFor(requestKey);sendingAttendance=true;attendanceButtons();await api('/api/attendance/conversations/'+encodeURIComponent(id)+'/claim?limit=50',{method:'POST'});const sendResult=await api('/api/attendance/conversations/'+encodeURIComponent(id)+'/messages',{method:'POST',body:JSON.stringify(payload)});if(sendResult.status==='unknown')throw new Error('Envio sem confirmação. Confira o WhatsApp antes de reenviar; não criaremos outro envio para esta tentativa.');attendanceRequests.delete(requestKey);
+      if(activeConversation?.id===id){activeConversation=mergeConversation(await api(conversationPath(id)));if(attachment){$('#attendanceAttachment').value='';$('#attendanceText').value='';}else if(audio)$('#attendanceAudio').value='';else $('#attendanceText').value='';renderConversation();}attendanceNotice(attachment?'Arquivo enviado.':'Mensagem enviada.');
+    }catch(e){attendanceNotice(e.message,true);}finally{sendingAttendance=false;attendanceButtons();}
+  }
+  function changeAttendanceFilter(){attendancePage=1;return loadAttendance(true).catch(e=>attendanceNotice(e.message,true));}
+  $('#attendanceRefresh').onclick=()=>loadAttendance().catch(e=>attendanceNotice(e.message,true));$('#conversationSearch').addEventListener('input',()=>{clearTimeout(attendanceSearchTimer);attendanceSearchTimer=setTimeout(changeAttendanceFilter,250);});$('#conversationLine').onchange=changeAttendanceFilter;
+  $('#attendancePrevious').onclick=()=>{if(attendancePage>1){attendancePage--;return loadAttendance(true).catch(e=>attendanceNotice(e.message,true));}};$('#attendanceNext').onclick=()=>{if(attendancePage<(attendancePagination?.totalPages||1)){attendancePage++;return loadAttendance(true).catch(e=>attendanceNotice(e.message,true));}};
+  $('#conversationList').onclick=event=>{const button=event.target.closest('button[data-conversation]');if(button)openConversation(button.dataset.conversation).catch(e=>attendanceNotice(e.message,true));};
+  $('#conversationMessages').onclick=async event=>{const button=event.target.closest('button[data-audio-message],button[data-media-message]');if(!button||!activeConversation)return;const audio=Boolean(button.dataset.audioMessage),messageId=button.dataset.audioMessage||button.dataset.mediaMessage,conversationId=activeConversation.id;button.disabled=true;try{const headers={};if(teamToken||token())headers.authorization='Bearer '+(teamToken||token());const response=await fetch('/api/attendance/conversations/'+encodeURIComponent(conversationId)+'/messages/'+encodeURIComponent(messageId)+(audio?'/audio':'/media'),{headers});if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Não foi possível carregar o arquivo.');}const blob=await response.blob();if(audio&&!blob.type.startsWith('audio/'))throw new Error('Áudio inválido.');if(attendanceLoggedOut||activeConversation?.id!==conversationId)return;const url=URL.createObjectURL(blob);audioUrls.add(url);if(audio){const player=document.createElement('audio');player.controls=true;player.src=url;button.replaceWith(player);await player.play().catch(()=>{});}else{const message=activeConversation.messages?.find(item=>item.id===messageId),link=document.createElement('a');link.href=url;link.download=message?.fileName||message?.filename||(message?.type==='image'?'imagem':'arquivo');link.click();button.disabled=false;}}catch(e){button.disabled=false;attendanceNotice(e.message,true);}};
+  $('#attendanceSend').onclick=()=>sendAttendance();$('#attendanceSendAudio').onclick=()=>sendAttendance(true);$('#attendanceSendAttachment').onclick=()=>sendAttendance(false,true);
+  $('#conversationResponseFilters').onclick=event=>{const button=event.target.closest('button[data-response]');if(!button)return;conversationResponse=button.dataset.response;for(const item of $('#conversationResponseFilters').querySelectorAll('button[data-response]'))item.setAttribute('aria-pressed',String(item===button));changeAttendanceFilter();};
+  $('#claimConversation').onclick=async()=>{try{if(!activeConversation)return;const id=activeConversation.id;const claimed=await api('/api/attendance/conversations/'+encodeURIComponent(id)+'/claim?limit=50',{method:'POST'});if(activeConversation?.id!==id)return;activeConversation=mergeConversation(claimed);claimedConversation=id;renderConversation();attendanceNotice('Atendimento assumido.');}catch(e){attendanceNotice(e.message,true);}};
+  $('#releaseConversation').onclick=async()=>{try{if(!activeConversation)return;await api('/api/attendance/conversations/'+encodeURIComponent(activeConversation.id)+'/release?limit=50',{method:'POST'});claimedConversation='';attendanceButtons();attendanceNotice('Atendimento liberado para a equipe.');}catch(e){attendanceNotice(e.message,true);}};
+  $('#attendanceForward').onclick=async()=>{if(sendingAttendance)return;try{if(!activeConversation||!attendanceSettings.attendanceEnabled)throw new Error('Envios da central desligados.');if(claimedConversation!==activeConversation.id)throw new Error('Assuma o atendimento antes de responder.');const targetInstance=$('#forwardLine').value;if(!targetInstance)throw new Error('Escolha a linha de atendimento ou suporte.');sendingAttendance=true;attendanceButtons();await api('/api/attendance/conversations/'+encodeURIComponent(activeConversation.id)+'/claim?limit=50',{method:'POST'});const forwardResult=await api('/api/attendance/conversations/'+encodeURIComponent(activeConversation.id)+'/forward',{method:'POST',body:JSON.stringify({targetInstance,requestId:requestIdFor(activeConversation.id+'|forward|'+targetInstance)})});if(forwardResult.status==='unknown')throw new Error('Envio do link sem confirmacao. Confira o WhatsApp antes de reenviar.');attendanceRequests.delete(activeConversation.id+'|forward|'+targetInstance);if(activeConversation&&!attendanceLoggedOut)await refreshConversation(activeConversation.id);attendanceNotice('Link de atendimento enviado.');}catch(e){attendanceNotice(e.message,true);}finally{sendingAttendance=false;attendanceButtons();}};
+  $('#saveCompany').onclick=async()=>{try{await api('/api/settings',{method:'PUT',body:JSON.stringify({companyName:$('#companyName').value.trim()})});notice('Empresa salva.','success');resetPreview();}catch(e){notice(e.message,'error');}};
+  $('#attendanceSettingsSave').onclick=async()=>{try{attendanceSettings=await api('/api/attendance/settings',{method:'PUT',body:JSON.stringify({autoReplyEnabled:$('#autoReplyEnabled').checked,autoReplyText:$('#autoReplyText').value.trim(),cooldownHours:Number($('#autoReplyCooldown').value),autoReplyRoles:[['autoRoleDispatch','dispatch'],['autoRoleAttendance','attendance'],['autoRoleSupport','support']].filter(([id])=>$('#'+id).checked).map(([,role])=>role)})});attendanceButtons();attendanceNotice('Configuração salva.');}catch(e){attendanceNotice(e.message,true);}};
+  $('#newConversation').onclick=async()=>{try{const instance=$('#newConversationLine').value,phone=$('#newConversationPhone').value.trim();if(!instance||!phone)throw new Error('Escolha a linha e informe o telefone com país e DDD.');const item=await api('/api/attendance/conversations?limit=50',{method:'POST',body:JSON.stringify({instance,phone,name:$('#newConversationName').value.trim()})});await loadAttendance();await openConversation(item.id);attendanceNotice('Conversa aberta sem enviar mensagem.');}catch(e){attendanceNotice(e.message,true);}};
+  function teamMode(active){teamView=active;$('#attendanceAdminSettings').classList.toggle('hidden',active&&teamPrincipal?.role!=='admin');applyAreaVisibility();}
+  $('#saveTeamAccount').onclick=async()=>{
+    if(savingTeamAccount)return;
+    const sessionToken=teamToken,sessionUserId=teamPrincipal?.id;
+    try{
+      if(!canEditOwnAccount())throw new Error('Entre com sua conta individual para alterar seu acesso.');
+      const username=$('#accountUsername').value.trim().toLowerCase(),currentPassword=$('#accountCurrentPassword').value,newPassword=$('#accountNewPassword').value,confirmation=$('#accountConfirmPassword').value;
+      if(!/^[a-z0-9][a-z0-9._@-]{2,79}$/.test(username))throw new Error('Informe um usuário válido com 3 a 80 caracteres.');
+      if(!currentPassword)throw new Error('Informe sua senha atual.');
+      if(newPassword&& (newPassword.length<12||newPassword.length>256))throw new Error('A nova senha deve ter entre 12 e 256 caracteres.');
+      if(newPassword!==confirmation)throw new Error('A confirmação da nova senha não confere.');
+      savingTeamAccount=true;renderAccessState();$('#teamAccountNotice').textContent='Salvando seu acesso…';
+      const result=await api('/api/team/account',{method:'PUT',body:JSON.stringify({username,currentPassword,newPassword})});
+      if(teamToken!==sessionToken||teamPrincipal?.id!==sessionUserId)return;
+      const nextUsername=typeof result.principal?.username==='string'?result.principal.username:username;
+      teamToken='';teamPrincipal=null;teamAccessOpen=true;clearAttendanceSession();clearExpansionSession();$('#attendanceAttachment').value='';$('#teamPassword').value='';$('#teamUsername').value=nextUsername;resetTeamAccountForm();teamMode(true);showArea('attendance',false);$('#attendanceAdminSettings').classList.add('hidden');renderOnboarding();$('#teamLoginNotice').textContent='Seu acesso foi atualizado. Todas as sessões desta conta foram encerradas. Entre novamente com seu usuário e sua senha.';$('#teamUsername').focus();
+    }catch(e){if(teamToken===sessionToken&&teamPrincipal?.id===sessionUserId)$('#teamAccountNotice').textContent=e.message;}
+    finally{savingTeamAccount=false;renderAccessState();}
+  };
+  $('#teamLoginButton').onclick=async()=>{const button=$('#teamLoginButton');if(button.disabled)return;button.disabled=true;try{if(connectorMode)throw new Error('A equipe deve entrar pelo acesso HTTPS da central pela internet, sem usar o conector local.');const response=await fetch('/api/team/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:$('#teamUsername').value.trim(),password:$('#teamPassword').value})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível entrar.');clearExpansionSession();attendanceLoggedOut=false;teamToken=data.token;teamPrincipal=data.principal;teamAccessOpen=false;$('#teamPassword').value='';teamMode(true);showArea('attendance',false);if(canManage())await load();else await loadAttendance();renderOnboarding();$('#teamLoginNotice').textContent=(teamPrincipal.name||teamPrincipal.username||$('#teamUsername').value)+': '+'Você entrou na central.';}catch(e){$('#teamLoginNotice').textContent=e.message;}finally{button.disabled=false;}};
+  $('#teamLogout').onclick=async()=>{try{await api('/api/team/logout',{method:'POST'});}finally{teamToken='';teamPrincipal=null;teamAccessOpen=false;clearAttendanceSession();clearExpansionSession();$('#attendanceAttachment').value='';teamMode(true);showArea('attendance',false);$('#attendanceAdminSettings').classList.add('hidden');$('#teamLoginNotice').textContent='Você saiu da central.';renderOnboarding();}};
+  async function loadTeamUsers(){const users=await api('/api/team/users');$('#teamUsers').innerHTML=(Array.isArray(users)?users:users.users||[]).map(user=>`<div class="row"><span>${esc(user.name)} (${esc(user.username)}) · ${esc(user.role)}</span><button class="danger" data-delete-user="${esc(user.id)}">Remover acesso</button></div>`).join('')||'Nenhum usuário cadastrado.';}
+  $('#refreshTeamUsers').onclick=()=>loadTeamUsers().catch(e=>$('#teamUsersNotice').textContent=e.message);
+  $('#createTeamUser').onclick=async()=>{try{await api('/api/team/users',{method:'POST',body:JSON.stringify({name:$('#newTeamName').value.trim(),username:$('#newTeamUsername').value.trim(),password:$('#newTeamPassword').value,role:$('#newTeamRole').value})});$('#newTeamPassword').value='';await loadTeamUsers();$('#teamUsersNotice').textContent='Usuário cadastrado.';}catch(e){$('#teamUsersNotice').textContent=e.message;}};
+  $('#teamUsers').onclick=async event=>{const button=event.target.closest('button[data-delete-user]');if(!button||!confirm('Remover o acesso deste usuário?'))return;try{await api('/api/team/users/'+encodeURIComponent(button.dataset.deleteUser),{method:'DELETE'});await loadTeamUsers();}catch(e){$('#teamUsersNotice').textContent=e.message;}};
+  $('#recordAudio').onclick=async()=>{try{if(!window.isSecureContext||!navigator.mediaDevices||typeof MediaRecorder==='undefined')throw new Error('A gravação exige HTTPS e um navegador com acesso ao microfone. Você pode enviar um arquivo de áudio.');if(!activeConversation||!attendanceSettings.attendanceEnabled)throw new Error('Selecione uma conversa com envios habilitados.');recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});const mimeType=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(type=>MediaRecorder.isTypeSupported(type));if(!mimeType)throw new Error('Este navegador não oferece um formato de áudio compatível.');recordingConversation=activeConversation.id;const chunks=[];recorder=new MediaRecorder(recordingStream,{mimeType});let bytes=0;recorder.ondataavailable=event=>{if(event.data.size){chunks.push(event.data);bytes+=event.data.size;if(bytes>6*1024*1024&&recorder.state==='recording')recorder.stop();}};recorder.onstop=()=>{recordingStream.getTracks().forEach(track=>track.stop());$('#stopAudio').classList.add('hidden');$('#recordAudio').classList.remove('hidden');if(bytes>6*1024*1024){attendanceNotice('Gravação excedeu 6 MB. Grave um áudio menor.',true);return;}recordedBlob=new Blob(chunks,{type:mimeType.split(';')[0]});const url=URL.createObjectURL(recordedBlob);audioUrls.add(url);$('#recordedAudioPreview').src=url;$('#recordedAudioPreview').classList.remove('hidden');$('#sendRecordedAudio').classList.remove('hidden');attendanceButtons();attendanceNotice('Ouça a gravação antes de enviar.');};recorder.start(1000);$('#recordAudio').classList.add('hidden');$('#stopAudio').classList.remove('hidden');attendanceNotice('Gravando. Clique em Parar gravação.');}catch(e){recordingStream?.getTracks().forEach(track=>track.stop());attendanceNotice(e.message,true);}};
+  $('#stopAudio').onclick=()=>{if(recorder?.state==='recording')recorder.stop();};
+  $('#sendRecordedAudio').onclick=async()=>{if(!recordedBlob||sendingAttendance)return;try{if(claimedConversation!==recordingConversation)throw new Error('Assuma o atendimento antes de responder.');if(activeConversation?.id!==recordingConversation)throw new Error('A conversa mudou. Grave novamente para o destinatário correto.');sendingAttendance=true;attendanceButtons();await api('/api/attendance/conversations/'+encodeURIComponent(recordingConversation)+'/claim?limit=50',{method:'POST'});const audioBase64=await readAudio(recordedBlob);const recordKey=recordingConversation+'|record|'+audioBase64;const recordResult=await api('/api/attendance/conversations/'+encodeURIComponent(recordingConversation)+'/messages',{method:'POST',body:JSON.stringify({requestId:requestIdFor(recordKey),audio:{base64:audioBase64,mimeType:recordedBlob.type}})});if(recordResult.status==='unknown')throw new Error('Envio de audio sem confirmacao. Confira o WhatsApp antes de reenviar.');attendanceRequests.delete(recordKey);if(!attendanceLoggedOut){recordedBlob=null;$('#recordedAudioPreview').classList.add('hidden');$('#sendRecordedAudio').classList.add('hidden');await refreshConversation(recordingConversation);}attendanceNotice('Áudio enviado.');}catch(e){attendanceNotice(e.message,true);}finally{sendingAttendance=false;attendanceButtons();}};
+  window.setInterval?.(()=>{if(!attendanceLoggedOut&&document.visibilityState==='visible'&&(teamToken||connectorMode||token())&&!sendingAttendance)loadAttendance(true).catch(e=>attendanceNotice(e.message,true));},15000);
+  let refreshingLineStatus=false;
+  window.setInterval?.(async()=>{if(refreshingLineStatus||attendanceLoggedOut||!canManage()||document.visibilityState!=='visible'||!['settings','remittances'].includes(activeArea)||!(teamToken||connectorMode||token())||testSending)return;refreshingLineStatus=true;try{const latest=await api('/api/status');if(!attendanceLoggedOut){state=latest;renderSummary();renderInstances();}}catch{}finally{refreshingLineStatus=false;}},15000);
+  window.addEventListener('beforeunload',()=>{teamToken='';clearAttendanceSession();for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls.clear();});
+  showArea('dashboard',false);renderOnboarding();
   detectConnector().then((found)=>{if(found)load('Conector local reconhecido. Painel atualizado.').catch(e=>notice(e.message,'error'))});
 </script></body></html>

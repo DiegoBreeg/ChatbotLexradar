@@ -2,12 +2,14 @@
 param([switch]$OpenReport)
 . (Join-Path $PSScriptRoot 'Common.ps1')
 
-$home=Get-ConnectorHome
+$connectorHome=Get-ConnectorHome
 $checks=[System.Collections.Generic.List[object]]::new()
 function Add-Check([string]$Name,[bool]$Ok,[string]$Detail) { $checks.Add([pscustomobject]@{ item=$Name; ok=$Ok; detail=$Detail }) }
 
 try { $config=Read-ConnectorConfig; Add-Check 'Configuracao' $true 'Arquivo valido e legivel.' } catch { Add-Check 'Configuracao' $false $_.Exception.Message; $config=$null }
 try { $node=Get-NodeExecutable; $version=& $node --version; Add-Check 'Runtime' ($LASTEXITCODE -eq 0) "Node $version" } catch { Add-Check 'Runtime' $false $_.Exception.Message; $node=$null }
+$httpsMode=$config -and ($config.PSObject.Properties.Name -contains 'transport') -and $config.transport -eq 'https'
+if (-not $httpsMode) {
 $ssh=Get-Command ssh.exe -ErrorAction SilentlyContinue
 Add-Check 'OpenSSH' ([bool]$ssh) $(if($ssh){'Disponivel.'}else{'Recurso OpenSSH Client ausente.'})
 if ($config) {
@@ -15,19 +17,24 @@ if ($config) {
   Add-Check 'Chave dedicada' (Test-Path -LiteralPath $config.identityFile -PathType Leaf) 'Apenas a existencia foi verificada.'
   Add-Check 'Assinatura da VPS' (Test-Path -LiteralPath $config.knownHostsFile -PathType Leaf) 'Arquivo conhecido encontrado.'
 }
+}
 if ($node) {
   try {
-    $output=& $node (Join-Path $home 'app\src\bridge.js') --dry-run 2>&1 | Select-Object -Last 1
+    $output=& $node (Join-Path $connectorHome 'app\src\bridge.js') --dry-run 2>&1 | Select-Object -Last 1
     $parsed=$output | ConvertFrom-Json
     Add-Check 'LexRadar local' ($parsed.event -eq 'bridge.validated') "Base reconhecida; $($parsed.eligible) registro(s) elegivel(is)."
   } catch { Add-Check 'LexRadar local' $false 'Abra o LexRadar uma vez e repita o diagnostico.' }
 }
-try { $health=Invoke-RestMethod 'http://127.0.0.1:3100/connector/status' -TimeoutSec 2; Add-Check 'Conector ativo' ($health.ready -eq $true) 'Proxy local respondeu.' } catch { Add-Check 'Conector ativo' $false 'Inicie pelo atalho LexRadar Bot.' }
+try { $health=Invoke-RestMethod "http://127.0.0.1:$($config.panelPort)/connector/status" -TimeoutSec 2; Add-Check 'Conector ativo' ($health.ready -eq $true) 'Proxy local respondeu.' } catch { Add-Check 'Conector ativo' $false 'Inicie pelo atalho LexRadar Bot.' }
 try {
   if (-not $config) { throw 'Sem configuracao.' }
-  $health=Invoke-RestMethod "http://127.0.0.1:$($config.tunnelPort)/health" -TimeoutSec 2
-  Add-Check 'Tunel seguro' ($health.ok -eq $true) 'API da VPS respondeu pelo loopback.'
-} catch { Add-Check 'Tunel seguro' $false 'Tunel indisponivel.' }
+  $upstreamUrl=if($httpsMode){Assert-ConnectorHttpsOrigin $config.upstreamUrl}else{"http://127.0.0.1:$($config.tunnelPort)"}
+  [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+  $adminToken=Unprotect-ConnectorSecret 'admin-token'
+  $connected=Test-ConnectorAuthenticatedConnection $upstreamUrl $adminToken
+  $adminToken=$null
+  Add-Check 'Conexao segura' $connected $(if($httpsMode){'Acesso autenticado a API da VPS via HTTPS.'}else{'Acesso autenticado a API pelo tunel local.'})
+} catch { Add-Check 'Conexao segura' $false 'Servidor indisponivel.' }
 
 $report=Join-Path ([Environment]::GetFolderPath('Desktop')) 'Diagnostico LexRadar Bot.txt'
 $lines=@('DIAGNOSTICO LEXRADAR BOT',("Gerado em: {0:u}" -f (Get-Date)),'Nenhum token, chave, telefone, CPF, placa ou caminho privado foi incluido.','')
