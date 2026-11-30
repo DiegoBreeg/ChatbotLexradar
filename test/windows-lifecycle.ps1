@@ -91,6 +91,7 @@ try { Assert $createdNew 'Initialization failure left mutex alive.' } finally { 
 # The shortcut honors a custom panel port and never opens an unready panel.
 function Read-ConnectorConfig { [pscustomobject]@{panelPort=3311} }
 $script:ready=$false; $script:opened=@(); $script:dialogs=0
+function Get-ConnectorWorkerProcess { [pscustomobject]@{ProcessId=99} }
 function Show-ConnectorStartupError { $script:dialogs++ }
 function Invoke-RestMethod { param($Uri,$TimeoutSec); Assert ($Uri -eq 'http://127.0.0.1:3311/connector/status') 'Open ignored configured port.'; [pscustomobject]@{ready=$script:ready} }
 function Start-Process { param($FilePath); $script:opened+=,$FilePath }

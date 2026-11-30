@@ -23,8 +23,8 @@ test('a saved model survives reload; edits and deletion never rewrite queued sna
   const { instance } = await service.addInstance('review-line');
   const preview = service.previewMessage(lead.id, '', '', model.id);
   const campaign = service.createCampaign({ modelId: model.id, instanceIds: [instance.id] });
-  service.saveModel({ template: 'Novo texto {{nome}}', expectedVersion: model.version }, model.id);
   service.activateCampaign(campaign.id, [lead.id]);
+  service.saveModel({ template: 'Novo texto {{nome}}', expectedVersion: model.version }, model.id);
   assert.equal(store.state.jobs[0].message, preview.message);
   service.deleteModel(model.id);
   const loaded = new JsonStore(dir); loaded.load();

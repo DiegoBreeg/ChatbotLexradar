@@ -23,8 +23,11 @@ New-Item -ItemType Directory -Path $destination,(Join-Path $destination 'runtime
 Copy-Item (Join-Path $repo 'src') $destination -Recurse
 Copy-Item (Join-Path $repo 'client') $destination -Recurse
 Copy-Item (Join-Path $repo 'package.json') $destination
-Copy-Item (Join-Path $PSScriptRoot '*.ps1') $destination
-Copy-Item (Join-Path $PSScriptRoot '*.cmd') $destination
+# The separate production updater pins this archive's SHA256. Keeping updater
+# files out of the connector avoids a self-referential package fingerprint.
+foreach($name in @('Common.ps1','Install-LexRadarConnector.ps1','Start-LexRadarConnector.ps1','Test-LexRadarConnector.ps1','Uninstall-LexRadarConnector.ps1','Instalar.cmd','Diagnostico.cmd','Desinstalar.cmd')) {
+  Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $destination
+}
 Copy-Item $node (Join-Path $destination 'runtime')
 Copy-Item $license (Join-Path $destination 'runtime')
 Set-Content (Join-Path $destination 'VERSION') $Version -Encoding ASCII

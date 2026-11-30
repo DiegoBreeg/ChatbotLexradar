@@ -27,3 +27,13 @@ Uma conversa totalmente limpa sai da lista e perde a seleção aberta. Limpeza p
 ## Backups e acesso
 
 Consulte [backup e restauração](BACKUP-RESTORE.md), [ativação do conector](CONNECTOR-ACTIVATION.md), [operação da VPS](VPS-RUNBOOK.md) e [guia do painel](GUIA-PAINEL-EXPANSAO.md). Teste restaurações em cópia isolada. Contas individuais mantêm seus perfis; trocar usuário ou senha requer a senha atual e encerra as sessões daquela conta.
+
+## Sessões e revisão de remessas
+
+O painel restaura a sessão da equipe pelo cookie de acesso até a expiração de oito horas. A entrada em HTTPS protege o cookie com Secure, HttpOnly e SameSite=Strict. Após sair ou alterar as próprias credenciais, faça uma nova autenticação. O conector local e as contas individuais mantêm autenticações separadas.
+
+Uma remessa conserva o modelo revisado e sua versão. Se o modelo salvo mudou, confira o texto antes de ativar ou retomar. Para revisar uma remessa com fila existente, pause, gere a prévia de revisão dos pendentes e confirme explicitamente. Somente pendentes sem tentativa são alterados; resultados já processados e sem confirmação são preservados. A revisão não retoma automaticamente a remessa.
+
+Confira no resumo as linhas, o intervalo e a janela da campanha. O cursor de rodízio é reservado antes da chamada ao provedor e o próximo horário de envio fica persistido. Pausas, reinícios e respostas sem confirmação não autorizam repetição automática.
+
+O atualizador Windows revisão 4 pode preservar a ativação existente da mesma produção com o campo de código vazio. Verifique o pacote aprovado e mantenha o backup privado anterior; primeira ativação ou migração exige o procedimento correspondente. Consulte as [notas de 30/11/2026](RELEASE-NOTES-2026-11-30.md).

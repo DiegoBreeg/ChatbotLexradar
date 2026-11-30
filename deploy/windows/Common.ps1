@@ -109,6 +109,15 @@ function Get-VerifiedConnectorProcess($Record) {
   } catch { return $null }
 }
 
+function Get-ConnectorWorkerProcess {
+  $file=Join-Path (Get-ConnectorHome) 'pids.json'
+  try {
+    $records=Get-Content -LiteralPath $file -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+    if ($records.PSObject.Properties.Name -notcontains 'worker' -or $records.worker.role -ne 'worker') { return $null }
+    Get-VerifiedConnectorProcess $records.worker
+  } catch { return $null }
+}
+
 function Write-ConnectorProcessRecords([hashtable]$Records) {
   $file=Join-Path (Get-ConnectorHome) 'pids.json'
   $Records | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$file.tmp" -Encoding UTF8

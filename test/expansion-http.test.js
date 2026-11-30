@@ -57,7 +57,7 @@ test('team can read five-area reports while operator cannot change bot configura
   assert.equal(dashboard.totals.withoutResponse, 1);
   assert.equal(dashboard.temperatures.unclassified, 1);
   assert.equal((await request('/api/settings', token, 'PUT', { companyName: 'No' })).status, 401);
-  assert.equal((await request('/api/campaigns', token, 'POST', {})).status, 401);
+  assert.equal((await request('/api/campaigns', token, 'POST', {})).status, 403);
   assert.equal((await request('/api/settings', manager, 'PUT', { companyName: 'Empresa' })).status, 200);
   assert.equal((await request('/api/team/users', manager)).status, 403);
   assert.equal((await request('/api/expansion/dashboard?from=invalid', token)).status, 400);

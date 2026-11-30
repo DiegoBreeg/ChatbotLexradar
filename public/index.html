@@ -148,7 +148,7 @@
       <label class="field">Nome do atendente<input id="senderName" maxlength="80" placeholder="Nome que substituirá XX"></label>
       <label class="field">Modelo da campanha<select id="campaignModel"></select></label>
       <label class="field">Linha principal<select id="primaryInstance"></select></label>
-      <label class="field">Outras linhas do rodízio / contingência<select id="fallbackInstances" multiple size="3"></select><button id="selectCampaignLines" class="secondary" type="button">Selecionar todas</button><span class="muted compact">Escolha as linhas que participarão desta remessa além da principal.</span></label>
+      <label class="field">Outras linhas do rodízio / contingência<select id="fallbackInstances" multiple size="3"></select><button id="selectCampaignLines" class="secondary" type="button">Selecionar todas</button><span class="muted compact">Somente as linhas incluídas na remessa participam dos envios.</span></label>
       <label class="field">Failover<select id="failoverMode"><option value="manual">Manual</option><option value="automatic">Automático</option></select></label>
       <label class="field">Distribuição<select id="routingMode"><option value="round_robin">Rodízio entre linhas de disparo</option><option value="primary">Linha principal</option></select></label>
       <label class="field">Intervalo mínimo (segundos)<input id="minDelay" type="number" min="1" max="86400" value="30"></label>
@@ -157,13 +157,24 @@
       <label class="field">Início da janela<input id="scheduleStart" type="time" value="09:00"></label>
       <label class="field">Fim da janela<input id="scheduleEnd" type="time" value="18:00"></label>
     </div>
-    <p class="muted compact">A prévia e a campanha usam o modelo salvo. Salve as alterações antes de gerar a prévia. Novas campanhas usam o texto atualizado; campanhas existentes preservam o texto revisado.</p>
+    <label class="spacer"><input id="campaignAllLines" type="checkbox" checked> Incluir todas as linhas habilitadas no rodízio</label>
+    <p id="campaignRouteSummary" class="page-status" role="status"></p>
+    <p class="muted compact">Salve o modelo e confira a prévia. Alterar este formulário não muda uma remessa já criada. Use Atualizar rascunho ou Revisar pendentes na remessa desejada para aplicar a configuração acima. O intervalo vale entre os envios desta remessa, após a resposta do provedor.</p>
     <div class="toolbar spacer">
       <button id="previewMessage" class="secondary">Gerar prévia do lead selecionado</button>
       <button id="createCampaign">Criar campanha em rascunho</button>
     </div>
     <h3 class="spacer">Prévia</h3>
     <div id="messagePreview" class="preview muted" role="status" aria-live="polite">Selecione exatamente um lead e clique em “Gerar prévia”.</div>
+  </section>
+
+  <section class="card area-hidden hidden" data-area="remittances" data-admin-only="true" id="campaignPendingReview">
+    <h2>Conferir revisão das mensagens pendentes</h2>
+    <p class="muted">Esta revisão altera somente mensagens que ainda não tiveram tentativa de envio. Mensagens já enviadas ou que falharam permanecem no histórico. A remessa continuará pausada.</p>
+    <div id="pendingCampaignSummary" role="status"></div>
+    <h3>Prévia do primeiro contato pendente</h3><div id="pendingCampaignMessage" class="preview"></div>
+    <div class="toolbar spacer"><button id="confirmPendingCampaign" type="button">Salvar revisão sem enviar</button><button id="cancelPendingCampaign" class="secondary" type="button">Cancelar revisão</button></div>
+    <p id="pendingCampaignNotice" class="page-status" role="status"></p>
   </section>
 
   <section class="card area-hidden" data-area="remittances" data-admin-only="true">
@@ -232,6 +243,9 @@
   let temperatureSaving = false;
   let temperatureGeneration = 0;
   let retentionPlan = null;
+  let pendingCampaignReview = null;
+  let pendingCampaignGeneration = 0;
+  let pendingCampaignSaving = false;
   let retentionGeneration = 0;
   let retentionConfirming = false;
   let currentRemittanceId = '';
@@ -246,7 +260,10 @@
   let claimedConversation = '';
   let sendingAttendance = false;
   let teamToken = '';
+  let teamCookieSession = false;
+  let teamAuthenticationGeneration = 0;
   let teamPrincipal = null;
+  const hasTeamSession = () => Boolean(teamToken || teamCookieSession);
   let recorder = null;
   let recordingStream = null;
   let recordedBlob = null;
@@ -262,12 +279,14 @@
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const notice = (message, type='') => { $('#notice').textContent=message; $('#notice').className=type; };
   async function api(path, options={}) {
-    if (!connectorMode && !token() && !teamToken) throw new Error('Informe o token administrativo ou entre com seu usuário da equipe.');
+    if (!connectorMode && !token() && !hasTeamSession()) throw new Error('Informe o token administrativo ou entre com seu usuário da equipe.');
+    const sessionGeneration=teamAuthenticationGeneration,individualSession=hasTeamSession();
     const headers={'content-type':'application/json',...(options.headers||{})};
-    if(teamToken||token()) headers.authorization='Bearer '+(teamToken||token());
-    const response = await fetch(path,{...options,headers});
+    if(!teamCookieSession&&(teamToken||token())) headers.authorization='Bearer '+(teamToken||token());
+    const response = await fetch(path,{...options,headers,credentials:'same-origin'});
     const data = await response.json().catch(()=>({}));
-    if(!response.ok){const error=new Error(data.error||`Erro HTTP ${response.status}`);error.status=response.status;throw error;}
+    if(individualSession&&sessionGeneration!==teamAuthenticationGeneration)throw Object.assign(new Error('A sessão mudou. Atualize a página para continuar.'),{status:409});
+    if(!response.ok){if(response.status===401&&hasTeamSession()&&path!=='/api/team/account')clearTeamAuthentication('Sua sessão expirou. Entre novamente.');const error=new Error(data.error||`Erro HTTP ${response.status}`);error.status=response.status;throw error;}
     return data;
   }
   const canManage = () => !teamView || teamPrincipal?.role==='admin';
@@ -278,18 +297,18 @@
     // Current connectors do not expose their upstream origin in /connector/status.
     return connectorMode?'https://srv2131161.hstgr.cloud/':'/';
   }
-  const canEditOwnAccount=()=>Boolean(!connectorMode&&teamToken&&teamPrincipal&&['operator','admin'].includes(teamPrincipal.role));
+  const canEditOwnAccount=()=>Boolean(!connectorMode&&hasTeamSession()&&teamPrincipal&&['operator','admin'].includes(teamPrincipal.role));
   function resetTeamAccountForm(){teamAccountOwner='';for(const id of ['accountUsername','accountCurrentPassword','accountNewPassword','accountConfirmPassword'])$('#'+id).value='';$('#teamAccountNotice').textContent='';}
   function renderAccessState(){
-    const authenticated=Boolean(teamToken),needsLogin=!connectorMode&&!authenticated&&(!state||attendanceLoggedOut),visible=teamAccessOpen||needsLogin;
+    const authenticated=hasTeamSession(),needsLogin=!connectorMode&&!authenticated&&(!state||attendanceLoggedOut),visible=teamAccessOpen||needsLogin;
     $('#teamLogin').classList.toggle('hidden',!visible);$('#teamAccessDetails').open=visible;$('#teamAccessToggle').setAttribute('aria-expanded',String(visible));
     for(const id of ['teamUsername','teamPassword','teamLoginButton'])$('#'+id).classList.toggle('hidden',authenticated||connectorMode);
     $('#teamLogout').classList.toggle('hidden',!authenticated);$('#teamAccessOnline').classList.toggle('hidden',authenticated);$('#teamAccessOnline').href=teamAccessHref();
     const ownAccount=canEditOwnAccount();$('#teamAccount').classList.toggle('hidden',!ownAccount);$('#teamAccount').disabled=!ownAccount||savingTeamAccount;$('#saveTeamAccount').disabled=!ownAccount||savingTeamAccount;$('#teamLogout').disabled=savingTeamAccount;
     if(ownAccount){const owner=teamPrincipal.id||teamPrincipal.username;if(teamAccountOwner!==owner){resetTeamAccountForm();teamAccountOwner=owner;$('#accountUsername').value=teamPrincipal.username||$('#teamUsername').value;}}else resetTeamAccountForm();
-    $('#teamAccessHint').textContent=connectorMode?'Este computador já usa o acesso protegido do conector. Para entrar com uma conta individual, use o endereço da equipe.':authenticated?'Sua sessão individual está ativa. Use Sair para encerrar o acesso.':'Entre com seu usuário individual.';
+    $('#teamAccessHint').textContent=connectorMode?'Este computador já usa o acesso protegido do conector. Para entrar com uma conta individual, use o endereço da equipe.':authenticated?'Sua sessão fica ativa por até 8 horas, inclusive ao atualizar a página. Em computador compartilhado, use Sair ao terminar.':'Entre com seu usuário individual.';
   }
-  $('#teamAccessToggle').onclick=()=>{teamAccessOpen=!teamAccessOpen;renderAccessState();if(!$('#teamLogin').classList.contains('hidden')){const target=teamToken?$('#teamLogout'):connectorMode?$('#teamAccessOnline'):$('#teamUsername');target.focus();}};
+  $('#teamAccessToggle').onclick=()=>{teamAccessOpen=!teamAccessOpen;renderAccessState();if(!$('#teamLogin').classList.contains('hidden')){const target=hasTeamSession()?$('#teamLogout'):connectorMode?$('#teamAccessOnline'):$('#teamUsername');target.focus();}};
   function applyAreaVisibility(){
     for(const section of document.querySelectorAll?.('main > section[data-area]')||[]){const permitted=(!section.dataset.adminOnly||canManage())&&(!section.dataset.rootOnly||!teamView);section.classList.toggle('area-hidden',section.dataset.area!==activeArea||!permitted);}
     for(const button of document.querySelectorAll?.('[data-nav]')||[]){const allowed=(button.dataset.nav!=='settings'||canManage())&&(!teamView||teamPrincipal||button.dataset.nav==='attendance');button.classList.toggle('hidden',!allowed);if(button.dataset.nav===activeArea)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
@@ -316,7 +335,7 @@
   function pageControls(prefix,pagination={}){const page=count(pagination.page)||1,totalPages=count(pagination.totalPages)||1;$('#'+prefix+'Previous').disabled=page<=1;$('#'+prefix+'Next').disabled=page>=totalPages;$('#'+prefix+'Page').textContent=`Página ${numberLabel(page)} de ${numberLabel(totalPages)} · ${numberLabel(pagination.total)} registro(s)`;}
   const queryString = (entries) => new URLSearchParams(Object.entries(entries).filter(([,value])=>value!==''&&value!==undefined&&value!==null)).toString();
   function expansionNotice(id,message,error=false){$('#'+id).textContent=message;$('#'+id).className='page-status'+(error?' state-error':'');}
-  function expansionAllowed(){return !attendanceLoggedOut&&Boolean(connectorMode||token()||teamToken);}
+  function expansionAllowed(){return !attendanceLoggedOut&&Boolean(connectorMode||token()||hasTeamSession());}
   async function loadDashboard(){
     if(!expansionAllowed())return;const generation=++expansionGenerations.dashboard;expansionNotice('dashboardNotice','Atualizando indicadores…');
     try{const data=await api('/api/expansion/dashboard?'+queryString({periodDays:$('#dashboardPeriod').value||'30',temperature:$('#dashboardTemperature').value}));if(generation!==expansionGenerations.dashboard||!expansionAllowed())return;
@@ -355,7 +374,7 @@
   $('#closeRemittanceDetail').onclick=()=>{expansionGenerations.detail++;currentRemittanceId='';$('#remittanceDetail').classList.add('hidden');};
   async function openRecipient(row){if(!row?.conversationId)throw new Error('A conversa deste envio ainda não está disponível.');showArea('attendance',false);await loadAttendance();if(activeConversation?.id!==row.conversationId)await openConversation(row.conversationId);}
   for(const id of ['expansionLeads','remittanceRecipients'])$('#'+id).onclick=event=>{const button=event.target.closest('button[data-open-recipient]');if(!button)return;const rows=button.dataset.recipientList==='detail'?remittanceRecipientRows:expansionLeadRows;openRecipient(rows[Number(button.dataset.openRecipient)]).catch(e=>notice(e.message,'error'));};
-  function clearExpansionSession(){for(const key of Object.keys(expansionGenerations))expansionGenerations[key]++;temperatureGeneration++;temperatureConfig=null;temperatureDraft={enabled:false,rules:[]};temperatureDirty=false;$('#temperatureControls').disabled=true;$('#temperatureRules').innerHTML='';$('#temperatureEnabled').checked=false;resetRetentionPreview();$('#retentionFrom').value='';$('#retentionTo').value='';expansionLeadRows=[];remittanceRecipientRows=[];currentRemittanceId='';for(const id of ['dashboardMetrics','responseChart','temperatureDistribution','remittancesMetrics','remittanceList','remittanceContext','remittanceRecipients','expansionLeadsMetrics','expansionLeads'])$('#'+id).innerHTML='';$('#remittanceDetail').classList.add('hidden');}
+  function clearExpansionSession(){clearPendingCampaignReview();for(const key of Object.keys(expansionGenerations))expansionGenerations[key]++;temperatureGeneration++;temperatureConfig=null;temperatureDraft={enabled:false,rules:[]};temperatureDirty=false;$('#temperatureControls').disabled=true;$('#temperatureRules').innerHTML='';$('#temperatureEnabled').checked=false;resetRetentionPreview();$('#retentionFrom').value='';$('#retentionTo').value='';expansionLeadRows=[];remittanceRecipientRows=[];currentRemittanceId='';for(const id of ['dashboardMetrics','responseChart','temperatureDistribution','remittancesMetrics','remittanceList','remittanceContext','remittanceRecipients','expansionLeadsMetrics','expansionLeads'])$('#'+id).innerHTML='';$('#remittanceDetail').classList.add('hidden');}
   const temperatureFields=[['type','Tipo do contato'],['classification','Classificação recebida do LexRadar'],['infractionCode','Código da infração'],['processType','Tipo de processo'],['sourceFile','Arquivo de origem']];
   const temperatureOperators=[['equals','É igual a'],['contains','Contém'],['startsWith','Começa com']];
   const optionsHtml=(items,value)=>items.map(([key,label])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(label)}</option>`).join('');
@@ -396,7 +415,7 @@
   function fillEditor(id){
     const model=models.find(item=>item.id===id);
     $('#modelEditor').value=id||''; $('#modelEditor').dataset.previous=id||''; $('#modelName').value=model?.name||''; $('#modelType').value=model?.type||'infraction'; $('#modelText').value=model?.template||'';
-    editorVersion=model?.version??null; editorDirty=false; $('#deleteModel').disabled=modelSaving||!model; modelNotice(''); resetPreview();
+    editorVersion=model?.version??null; editorDirty=false; $('#deleteModel').disabled=modelSaving||!model; modelNotice(''); resetPreview();clearPendingCampaignReview();
   }
   function renderModels(){
     const editId=$('#modelEditor').value, campaignId=$('#campaignModel').value;
@@ -524,6 +543,7 @@
       const fallbackOption=new Option(label,instance.id,false,oldFallback.has(instance.id));
       primary.add(primaryOption); fallback.add(fallbackOption);
     }
+    renderCampaignRouteSummary();
     const retentionLine=$('#retentionInstance'),oldRetentionLine=retentionLine.value;retentionLine.replaceChildren(new Option('Todas as linhas',''));for(const instance of instances)retentionLine.add(new Option(instance.label||instance.name,instance.name));retentionLine.value=oldRetentionLine;if(oldRetentionLine&&!instances.some(instance=>instance.name===oldRetentionLine))resetRetentionPreview();
     const testLine=$('#testInstance'),oldTestLine=testLine.value;
     testLine.replaceChildren(new Option('Escolha uma linha conectada',''));
@@ -626,10 +646,17 @@
   function renderCampaigns() {
     const campaigns=state?.campaigns||[], instances=state?.instances||[];
     $('#campaigns').className=campaigns.length?'':'empty';
-    $('#campaigns').innerHTML=campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campanha</th><th>Estado</th><th>Roteamento</th><th>Execução</th><th>Ação</th></tr></thead><tbody>${campaigns.map(c=>{
+    $('#campaigns').innerHTML=campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campanha e mensagem salva</th><th>Estado</th><th>Linhas e intervalo salvos</th><th>Execução</th><th>Ação</th></tr></thead><tbody>${campaigns.map(c=>{
       const primary=instances.find(i=>i.id===(c.primaryInstanceId||(c.instanceIds||[])[0]));
-      return `<tr><td><strong>${esc(c.name)}</strong><br><span class="muted">${esc(c.senderName||'sem atendente')}</span></td><td>${esc(remittanceStatusLabel(c.status))}</td><td>${c.routingMode==='round_robin'?'Rodízio entre linhas':'Principal: '+esc(primary?.label||primary?.name||'não definida')}<br><span class="muted">Failover: ${c.failoverMode==='automatic'?'automático':'manual'}</span></td><td>${esc(c.runtimeStatus||'ready')}</td><td>${c.status==='draft'?`<button data-campaign-action="activate" data-id="${esc(c.id)}">Ativar com selecionados</button>`:c.status==='active'?`<button class="warn" data-campaign-action="pause" data-id="${esc(c.id)}">Pausar</button>`:c.status==='paused'?`<button data-campaign-action="resume" data-id="${esc(c.id)}">Retomar fila</button>`:'—'}</td></tr>`}).join('')}</tbody></table></div>`:'Nenhuma campanha criada.';
+      const stale=campaignModelChanged(c),lineNames=(c.instanceIds||[]).map(id=>{const line=instances.find(item=>item.id===id);return line?.label||line?.name||'Linha indisponível';});
+      return `<tr><td><strong>${esc(c.name)}</strong><br><span class="muted">${esc(c.senderName||'sem atendente')} · ${esc(c.modelName||'Texto personalizado')} ${c.modelVersion?'v'+Number(c.modelVersion):''}</span>${stale?'<p class="bad">O modelo salvo mudou depois desta remessa. Revise a mensagem antes de enviar.</p>':''}<details><summary>Ver texto desta remessa</summary><div class="preview">${esc(c.template||'')}</div></details></td><td>${esc(remittanceStatusLabel(c.status))}</td><td>${c.routingMode==='round_robin'?'Rodízio: '+lineNames.length+' linha(s)':'Principal: '+esc(primary?.label||primary?.name||'não definida')}<br>${esc(lineNames.join(', '))}<br><strong>${Number(c.minDelayMs)/1000}–${Number(c.maxDelayMs)/1000} segundos</strong><br><span class="muted">Failover: ${c.failoverMode==='automatic'?'automático':'manual'}. ${c.deliverySchedule?.enabled?esc(c.deliverySchedule.start)+'–'+esc(c.deliverySchedule.end):'Sem restrição de horário'}</span></td><td>${esc(c.runtimeStatus||'ready')}</td><td>${c.status==='draft'?`<button class="secondary" data-campaign-action="update-draft" data-id="${esc(c.id)}">Atualizar rascunho com a configuração acima</button><button data-campaign-action="activate" data-id="${esc(c.id)}" ${stale?'disabled':''}>Ativar com selecionados</button>`:c.status==='active'?`<button class="warn" data-campaign-action="pause" data-id="${esc(c.id)}">Pausar</button>`:c.status==='paused'?`<button class="secondary" data-campaign-action="review-pending" data-id="${esc(c.id)}">Revisar pendentes com a configuração acima</button><button data-campaign-action="resume" data-id="${esc(c.id)}" ${stale?'disabled':''}>Retomar fila revisada</button>`:'—'}</td></tr>`}).join('')}</tbody></table></div>`:'Nenhuma campanha criada.';
   }
+  function campaignModelChanged(campaign){if(!campaign.modelId)return false;const model=models.find(item=>item.id===campaign.modelId);return !model||model.version!==campaign.modelVersion||model.template!==campaign.template;}
+  function campaignRouteIds(){const primary=$('#primaryInstance').value,all=$('#routingMode').value==='round_robin'&&$('#campaignAllLines').checked;return [...new Set([primary,...(all?(state?.instances||[]).filter(line=>!line.deletedAt&&(line.role||'dispatch')==='dispatch'&&line.enabled!==false&&line.operationalMode!=='paused').map(line=>line.id):[...$('#fallbackInstances').selectedOptions].map(option=>option.value))].filter(Boolean))];}
+  function renderCampaignRouteSummary(){const all=$('#routingMode').value==='round_robin'&&$('#campaignAllLines').checked,ids=campaignRouteIds(),lines=state?.instances||[];if(pendingCampaignReview&&JSON.stringify(pendingCampaignReview.input.instanceIds)!==JSON.stringify(ids))clearPendingCampaignReview();$('#fallbackInstances').disabled=all;$('#selectCampaignLines').disabled=all;$('#campaignAllLines').disabled=$('#routingMode').value!=='round_robin';if(all)for(const option of $('#fallbackInstances').options||$('#fallbackInstances').children||[])option.selected=option.value!==$('#primaryInstance').value&&ids.includes(option.value);$('#campaignRouteSummary').textContent=($('#routingMode').value==='round_robin'?'Rodízio configurado com ':'Linhas configuradas: ')+ids.length+' linha(s): '+ids.map(id=>{const line=lines.find(item=>item.id===id);return line?.label||line?.name||'Linha indisponível';}).join(', ')+'. Confira o intervalo abaixo antes de criar ou revisar a remessa.';}
+  function campaignInput(){const primaryInstanceId=$('#primaryInstance').value;if(!primaryInstanceId)throw new Error('Selecione a linha principal.');const instanceIds=campaignRouteIds(),routingMode=$('#routingMode').value;if(routingMode==='round_robin'&&instanceIds.length<2)throw new Error('O rodízio precisa de pelo menos duas linhas. Inclua as outras linhas ou escolha Linha principal.');const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');const minimum=Number($('#minDelay').value),maximum=Number($('#maxDelay').value);if(!Number.isInteger(minimum)||!Number.isInteger(maximum)||minimum<1||maximum<minimum||maximum>86400)throw new Error('Informe intervalos inteiros entre 1 e 86400 segundos, com máximo maior ou igual ao mínimo.');const model=campaignModel();return {name:$('#campaignName').value.trim(),senderName,modelId:model.id,modelVersion:model.version,instanceIds,primaryInstanceId,fallbackInstanceIds:instanceIds.filter(id=>id!==primaryInstanceId),failoverMode:$('#failoverMode').value,routingMode,minDelayMs:minimum*1000,maxDelayMs:maximum*1000,deliverySchedule:{enabled:$('#scheduleEnabled').value==='true',timeZone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],start:$('#scheduleStart').value,end:$('#scheduleEnd').value}};}
+  function campaignConfirmation(campaign){const lines=state?.instances||[];return `Modelo: ${campaign.modelName||'texto personalizado'}${campaign.modelVersion?' v'+campaign.modelVersion:''}.\nLinhas: ${(campaign.instanceIds||[]).map(id=>{const line=lines.find(item=>item.id===id);return line?.label||line?.name||'indisponível';}).join(', ')}.\nIntervalo: ${Number(campaign.minDelayMs)/1000} a ${Number(campaign.maxDelayMs)/1000} segundos.\nMensagem salva nesta remessa:\n${campaign.template||''}`;}
+  function clearPendingCampaignReview(){pendingCampaignGeneration++;pendingCampaignReview=null;$('#campaignPendingReview').classList.add('hidden');$('#pendingCampaignSummary').textContent='';$('#pendingCampaignMessage').textContent='';$('#pendingCampaignNotice').textContent='';$('#confirmPendingCampaign').disabled=false;}
 
   function render() { renderSummary(); renderInstances(); renderLeads(); renderCampaigns(); renderModels(); }
   const reviewFilters = () => ({sourceKey:$('#sourceFileFilter').value||'all',infractionCode:$('#infractionFilter').value});
@@ -695,7 +722,7 @@
   $('#reviewPrevious').onclick=()=>{if(!reviewLoading&&reviewPage>1){reviewPage--;return loadReviewPage();}};
   $('#reviewNext').onclick=()=>{if(!reviewLoading&&reviewPage<(reviewPagination?.totalPages||1)){reviewPage++;return loadReviewPage();}};
   $('#modelEditor').onchange=()=>{if(editorDirty&&!confirm('Descartar as alterações não salvas deste modelo?')){$('#modelEditor').value=$('#modelEditor').dataset.previous||'';return;}fillEditor($('#modelEditor').value);$('#modelEditor').dataset.previous=$('#modelEditor').value;};
-  for(const id of ['modelName','modelType','modelText']) $('#'+id).addEventListener('input',()=>{editorDirty=true;resetPreview();modelNotice('Alterações não salvas. Clique em Salvar modelo.');});
+  for(const id of ['modelName','modelType','modelText']) $('#'+id).addEventListener('input',()=>{editorDirty=true;resetPreview();clearPendingCampaignReview();modelNotice('Alterações não salvas. Clique em Salvar modelo.');});
   $('#variableButtons').onclick=(event)=>{const button=event.target.closest('button[data-variable]');if(!button)return;const field=$('#modelText'),text=`{{${button.dataset.variable}}}`;field.setRangeText(text,field.selectionStart,field.selectionEnd,'end');field.focus();field.dispatchEvent(new Event('input'));};
   $('#newModel').onclick=()=>{if(editorDirty&&!confirm('Descartar as alterações não salvas?'))return;fillEditor('');$('#modelEditor').dataset.previous='';$('#modelName').focus();};
   $('#saveModel').onclick=async()=>{if(modelSaving)return;modelSavingState(true);try{
@@ -704,27 +731,59 @@
     if(id)payload.expectedVersion=editorVersion;
     const saved=await api(id?`/api/models/${encodeURIComponent(id)}`:'/api/models',{method:id?'PUT':'POST',body:JSON.stringify(payload)});
     const updated=await api('/api/models');models=Array.isArray(updated)?updated:updated.models||[];editorDirty=false;renderModels();fillEditor(saved.id);$('#modelEditor').dataset.previous=saved.id;
-    $('#campaignModel').value=saved.id;modelNotice('Modelo salvo na VPS. Novas campanhas usarão este texto.');
+    $('#campaignModel').value=saved.id;renderCampaigns();modelNotice('Modelo salvo na VPS. Novas campanhas usarão este texto; revise rascunhos e pendentes anteriores antes de enviar.');
   }catch(e){modelNotice(e.message,true);}finally{modelSavingState(false);}};
-  $('#deleteModel').onclick=async()=>{const id=$('#modelEditor').value;if(!id)return;if(!confirm('Excluir este modelo? Campanhas já preparadas manterão seu texto.'))return;try{await api(`/api/models/${encodeURIComponent(id)}`,{method:'DELETE'});models=models.filter(model=>model.id!==id);editorDirty=false;fillEditor('');renderModels();modelNotice('Modelo excluído.');}catch(e){modelNotice(e.message,true);}};
-  $('#campaignModel').onchange=resetPreview;
-  $('#selectCampaignLines').onclick=()=>{const primary=$('#primaryInstance').value;for(const option of $('#fallbackInstances').options)option.selected=option.value!==primary;};
-  $('#senderName').addEventListener('input',resetPreview);
+  $('#deleteModel').onclick=async()=>{const id=$('#modelEditor').value;if(!id)return;if(!confirm('Excluir este modelo? Campanhas já preparadas manterão seu texto.'))return;try{await api(`/api/models/${encodeURIComponent(id)}`,{method:'DELETE'});models=models.filter(model=>model.id!==id);editorDirty=false;fillEditor('');renderModels();renderCampaigns();modelNotice('Modelo excluído.');}catch(e){modelNotice(e.message,true);}};
+  $('#campaignModel').onchange=()=>{resetPreview();clearPendingCampaignReview();};
+  $('#selectCampaignLines').onclick=()=>{const primary=$('#primaryInstance').value;for(const option of $('#fallbackInstances').options)option.selected=option.value!==primary;clearPendingCampaignReview();renderCampaignRouteSummary();};
+  $('#senderName').addEventListener('input',()=>{resetPreview();clearPendingCampaignReview();});
+  for(const id of ['campaignAllLines','primaryInstance','fallbackInstances','routingMode','failoverMode','minDelay','maxDelay','scheduleEnabled','scheduleStart','scheduleEnd','campaignName'])$('#'+id).addEventListener('change',()=>{clearPendingCampaignReview();renderCampaignRouteSummary();});
   window.addEventListener('beforeunload',(event)=>{if(editorDirty||temperatureDirty){event.preventDefault();event.returnValue='';}});
   $('#approveLeads').onclick=()=>setPermission('approved').catch(e=>notice(e.message,'error'));
   $('#reviewLeads').onclick=()=>setPermission('pending_review').catch(e=>notice(e.message,'error'));
   $('#blockLeads').onclick=()=>setPermission('blocked').catch(e=>notice(e.message,'error'));
   $('#previewMessage').onclick=async()=>{const generation=++previewGeneration;try{const chosen=selected();if(selectedLeadIds.size!==1||chosen.length!==1)throw new Error('Selecione exatamente um lead desta página em Leads → Revisar contatos para a próxima remessa; depois volte aqui para gerar a prévia.');const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');const result=await api('/api/messages/preview',{method:'POST',body:JSON.stringify({leadId:chosen[0].id,senderName,modelId:campaignModel().id,modelVersion:campaignModel().version})});if(generation!==previewGeneration)return;$('#messagePreview').textContent=result.message||result.preview||result.text||'';$('#messagePreview').className='preview';notice('Prévia gerada sem criar envios.','success')}catch(e){if(generation!==previewGeneration)return;$('#messagePreview').textContent=e.message;$('#messagePreview').className='preview bad';notice(e.message,'error')}};
-  $('#createCampaign').onclick=async()=>{try{
-    const primaryInstanceId=$('#primaryInstance').value;if(!primaryInstanceId)throw new Error('Selecione a linha principal.');
-    const fallbackInstanceIds=[...$('#fallbackInstances').selectedOptions].map(option=>option.value).filter(id=>id!==primaryInstanceId);
-    const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');
-    const minDelayMs=Number($('#minDelay').value)*1000,maxDelayMs=Number($('#maxDelay').value)*1000;if(!minDelayMs||!maxDelayMs||maxDelayMs<minDelayMs)throw new Error('Confira os intervalos mínimo e máximo.');
-    const deliverySchedule={enabled:$('#scheduleEnabled').value==='true',timeZone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],start:$('#scheduleStart').value,end:$('#scheduleEnd').value};
-    await api('/api/campaigns',{method:'POST',body:JSON.stringify({name:$('#campaignName').value.trim(),senderName,modelId:campaignModel().id,modelVersion:campaignModel().version,instanceIds:[primaryInstanceId,...fallbackInstanceIds],primaryInstanceId,fallbackInstanceIds,failoverMode:$('#failoverMode').value,routingMode:$('#routingMode').value,minDelayMs,maxDelayMs,deliverySchedule})});
-    await load('Campanha criada em rascunho. Revise e ative com os leads selecionados.');
-  }catch(e){notice(e.message,'error')}};
-  $('#campaigns').onclick=async(event)=>{const button=event.target.closest('button[data-campaign-action]');if(!button||button.disabled)return;const action=button.dataset.campaignAction;try{if(action==='activate'){const leadIds=[...selectedLeadIds];if(!leadIds.length)throw new Error('Selecione os leads aprovados que entrarão na campanha.');if(!confirm(`Ativar esta campanha com ${leadIds.length} lead(s) selecionado(s)?`))return;button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(button.dataset.id)}/activate`,{method:'POST',body:JSON.stringify({leadIds,review:reviewGuard()})});await load('Campanha ativada e fila preparada.');}else if(action==='pause'||action==='resume'){if(!confirm(action==='pause'?'Pausar os próximos envios desta campanha? Uma mensagem já em processamento pode concluir.':'Retomar os envios pendentes desta campanha? Mensagens já confirmadas não serão reenviadas.'))return;button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(button.dataset.id)}/${action}`,{method:'POST'});await load(action==='pause'?'Campanha pausada.':'Fila retomada sem recriar envios.');}}catch(e){if(action==='activate')reviewConflict(e);notice(e.message,'error');}finally{button.disabled=false;}};
+  $('#createCampaign').onclick=async()=>{const button=$('#createCampaign');if(button.disabled||!canManage()||!expansionAllowed())return;try{const input=campaignInput();button.disabled=true;await api('/api/campaigns',{method:'POST',body:JSON.stringify(input)});await load('Campanha criada em rascunho. Confira a mensagem, as linhas e o intervalo salvos antes de ativar.');}catch(e){notice(e.message,'error');}finally{button.disabled=false;}};
+  $('#campaigns').onclick=async(event)=>{
+    const button=event.target.closest('button[data-campaign-action]');if(!button||button.disabled||pendingCampaignSaving||!canManage()||!expansionAllowed())return;
+    const action=button.dataset.campaignAction,campaign=(state?.campaigns||[]).find(item=>item.id===button.dataset.id);
+    try{
+      if(!campaign)throw new Error('Atualize as remessas para conferir a configuração antes de continuar.');
+      const expectedConfigurationVersion=campaign.configurationVersion||1;
+      if(action==='activate'){
+        if(campaignModelChanged(campaign))throw new Error('O modelo foi alterado depois deste rascunho. Atualize o rascunho com a configuração acima antes de ativar.');
+        const leadIds=[...selectedLeadIds];if(!leadIds.length)throw new Error('Selecione os leads aprovados que entrarão na campanha.');
+        if(!confirm(`Ativar a remessa com ${leadIds.length} contato(s) selecionado(s)?\n${campaignConfirmation(campaign)}`))return;
+        button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/activate`,{method:'POST',body:JSON.stringify({leadIds,review:reviewGuard(),expectedConfigurationVersion})});await load('Campanha ativada e fila preparada.');
+      }else if(action==='update-draft'){
+        const input=campaignInput(),model=models.find(item=>item.id===input.modelId);if(!input.name)input.name=campaign.name;
+        if(!confirm('Atualizar somente este rascunho com a configuração do formulário? Nenhuma mensagem será enviada.\n'+campaignConfirmation({...input,modelName:model.name,template:model.template})))return;
+        button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(campaign.id)}`,{method:'PUT',body:JSON.stringify({...input,expectedConfigurationVersion})});await load('Rascunho atualizado. Confira o texto, as linhas e o intervalo salvos antes de ativar.');
+      }else if(action==='review-pending'){
+        const input={...campaignInput(),expectedConfigurationVersion};if(!input.name)input.name=campaign.name;clearPendingCampaignReview();const generation=pendingCampaignGeneration;button.disabled=true;
+        const review=await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/pending/preview`,{method:'POST',body:JSON.stringify(input)});
+        if(generation!==pendingCampaignGeneration||!expansionAllowed())return;if(JSON.stringify(campaignRouteIds())!==JSON.stringify(input.instanceIds))throw new Error('As linhas disponíveis mudaram. Confira a configuração e revise novamente.');
+        pendingCampaignReview={id:campaign.id,input,...review};
+        $('#pendingCampaignSummary').textContent=`${review.pendingCount} mensagem(ns) sem tentativa; ${review.changedMessages} texto(s) serão atualizados. Modelo ${review.next.modelName||''} v${review.next.modelVersion||''}; ${review.next.instanceIds.length} linha(s); intervalo de ${review.next.minDelayMs/1000} a ${review.next.maxDelayMs/1000} segundos. Mensagens já processadas serão preservadas. A remessa continuará pausada.`;
+        $('#pendingCampaignMessage').textContent=review.preview.message;$('#pendingCampaignNotice').textContent='Confira a mensagem e clique em Salvar revisão sem enviar. Depois você poderá retomar a fila revisada.';$('#campaignPendingReview').classList.remove('hidden');$('#campaignPendingReview').scrollIntoView?.({behavior:'smooth',block:'start'});
+      }else if(action==='pause'||action==='resume'){
+        if(action==='resume'&&campaignModelChanged(campaign))throw new Error('A fila guarda uma versão anterior do modelo. Use Revisar pendentes com a configuração acima antes de retomar.');
+        if(!confirm(action==='pause'?'Pausar os próximos envios desta campanha? Uma mensagem já em processamento pode concluir.':'Retomar somente os envios pendentes? Mensagens já confirmadas não serão reenviadas.\n'+campaignConfirmation(campaign)))return;
+        button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/${action}`,{method:'POST',body:JSON.stringify({expectedConfigurationVersion})});await load(action==='pause'?'Campanha pausada.':'Fila revisada retomada sem recriar envios.');
+      }
+    }catch(e){if(action==='activate')reviewConflict(e);notice(e.message,'error');}finally{button.disabled=false;}
+  };
+  $('#cancelPendingCampaign').onclick=()=>{if(!pendingCampaignSaving)clearPendingCampaignReview();};
+  $('#confirmPendingCampaign').onclick=async()=>{
+    if(pendingCampaignSaving||!pendingCampaignReview||!expansionAllowed()||!canManage())return;
+    const review=pendingCampaignReview,generation=pendingCampaignGeneration;
+    try{if(Date.parse(review.expiresAt)<=Date.now())throw new Error('A revisão expirou. Confira os pendentes novamente.');if(!confirm(`Salvar a revisão de ${review.pendingCount} mensagem(ns) ainda sem tentativa? A remessa continuará pausada e nenhuma mensagem será enviada agora.`))return;
+      pendingCampaignSaving=true;$('#confirmPendingCampaign').disabled=true;
+      await api(`/api/campaigns/${encodeURIComponent(review.id)}/pending`,{method:'PUT',body:JSON.stringify({...review.input,confirmed:true,reviewToken:review.reviewToken})});
+      if(generation!==pendingCampaignGeneration||!expansionAllowed())return;
+      clearPendingCampaignReview();await load('Mensagens pendentes revisadas. A remessa continua pausada. Confira o texto salvo antes de retomar a fila.');
+    }catch(e){if(generation===pendingCampaignGeneration)$('#pendingCampaignNotice').textContent=e.message;}finally{pendingCampaignSaving=false;$('#confirmPendingCampaign').disabled=false;}
+  };
   function attendanceNotice(message,error=false){$('#attendanceNotice').textContent=message;$('#attendanceNotice').style.color=error?'var(--bad)':'var(--muted)';}
   function lineDisplay(name){const line=(attendanceSettings.instances||state?.instances||[]).find(item=>item.name===name);return line?`${line.label||line.name}${line.phoneNumber?' · +'+String(line.phoneNumber).replace(/^\+/,''):''}`:name;}
   function resetAttendancePaging(){attendanceListGeneration++;attendancePage=1;attendancePagination=null;conversationResponse='all';loadingOlderMessages=false;for(const button of $('#conversationResponseFilters').querySelectorAll?.('button[data-response]')||[])button.setAttribute('aria-pressed',String(button.dataset.response==='all'));}
@@ -805,7 +864,7 @@
   $('#attendanceRefresh').onclick=()=>loadAttendance().catch(e=>attendanceNotice(e.message,true));$('#conversationSearch').addEventListener('input',()=>{clearTimeout(attendanceSearchTimer);attendanceSearchTimer=setTimeout(changeAttendanceFilter,250);});$('#conversationLine').onchange=changeAttendanceFilter;
   $('#attendancePrevious').onclick=()=>{if(attendancePage>1){attendancePage--;return loadAttendance(true).catch(e=>attendanceNotice(e.message,true));}};$('#attendanceNext').onclick=()=>{if(attendancePage<(attendancePagination?.totalPages||1)){attendancePage++;return loadAttendance(true).catch(e=>attendanceNotice(e.message,true));}};
   $('#conversationList').onclick=event=>{const button=event.target.closest('button[data-conversation]');if(button)openConversation(button.dataset.conversation).catch(e=>attendanceNotice(e.message,true));};
-  $('#conversationMessages').onclick=async event=>{const button=event.target.closest('button[data-audio-message],button[data-media-message]');if(!button||!activeConversation)return;const audio=Boolean(button.dataset.audioMessage),messageId=button.dataset.audioMessage||button.dataset.mediaMessage,conversationId=activeConversation.id;button.disabled=true;try{const headers={};if(teamToken||token())headers.authorization='Bearer '+(teamToken||token());const response=await fetch('/api/attendance/conversations/'+encodeURIComponent(conversationId)+'/messages/'+encodeURIComponent(messageId)+(audio?'/audio':'/media'),{headers});if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Não foi possível carregar o arquivo.');}const blob=await response.blob();if(audio&&!blob.type.startsWith('audio/'))throw new Error('Áudio inválido.');if(attendanceLoggedOut||activeConversation?.id!==conversationId)return;const url=URL.createObjectURL(blob);audioUrls.add(url);if(audio){const player=document.createElement('audio');player.controls=true;player.src=url;button.replaceWith(player);await player.play().catch(()=>{});}else{const message=activeConversation.messages?.find(item=>item.id===messageId),link=document.createElement('a');link.href=url;link.download=message?.fileName||message?.filename||(message?.type==='image'?'imagem':'arquivo');link.click();button.disabled=false;}}catch(e){button.disabled=false;attendanceNotice(e.message,true);}};
+  $('#conversationMessages').onclick=async event=>{const button=event.target.closest('button[data-audio-message],button[data-media-message]');if(!button||!activeConversation)return;const audio=Boolean(button.dataset.audioMessage),messageId=button.dataset.audioMessage||button.dataset.mediaMessage,conversationId=activeConversation.id;button.disabled=true;try{const headers={};if(!teamCookieSession&&(teamToken||token()))headers.authorization='Bearer '+(teamToken||token());const response=await fetch('/api/attendance/conversations/'+encodeURIComponent(conversationId)+'/messages/'+encodeURIComponent(messageId)+(audio?'/audio':'/media'),{headers,credentials:'same-origin'});if(!response.ok){const data=await response.json().catch(()=>({}));if(response.status===401&&hasTeamSession())clearTeamAuthentication('Sua sessão expirou. Entre novamente.');throw new Error(data.error||'Não foi possível carregar o arquivo.');}const blob=await response.blob();if(audio&&!blob.type.startsWith('audio/'))throw new Error('Áudio inválido.');if(attendanceLoggedOut||activeConversation?.id!==conversationId)return;const url=URL.createObjectURL(blob);audioUrls.add(url);if(audio){const player=document.createElement('audio');player.controls=true;player.src=url;button.replaceWith(player);await player.play().catch(()=>{});}else{const message=activeConversation.messages?.find(item=>item.id===messageId),link=document.createElement('a');link.href=url;link.download=message?.fileName||message?.filename||(message?.type==='image'?'imagem':'arquivo');link.click();button.disabled=false;}}catch(e){button.disabled=false;attendanceNotice(e.message,true);}};
   $('#attendanceSend').onclick=()=>sendAttendance();$('#attendanceSendAudio').onclick=()=>sendAttendance(true);$('#attendanceSendAttachment').onclick=()=>sendAttendance(false,true);
   $('#conversationResponseFilters').onclick=event=>{const button=event.target.closest('button[data-response]');if(!button)return;conversationResponse=button.dataset.response;for(const item of $('#conversationResponseFilters').querySelectorAll('button[data-response]'))item.setAttribute('aria-pressed',String(item===button));changeAttendanceFilter();};
   $('#claimConversation').onclick=async()=>{try{if(!activeConversation)return;const id=activeConversation.id;const claimed=await api('/api/attendance/conversations/'+encodeURIComponent(id)+'/claim?limit=50',{method:'POST'});if(activeConversation?.id!==id)return;activeConversation=mergeConversation(claimed);claimedConversation=id;renderConversation();attendanceNotice('Atendimento assumido.');}catch(e){attendanceNotice(e.message,true);}};
@@ -815,9 +874,31 @@
   $('#attendanceSettingsSave').onclick=async()=>{try{attendanceSettings=await api('/api/attendance/settings',{method:'PUT',body:JSON.stringify({autoReplyEnabled:$('#autoReplyEnabled').checked,autoReplyText:$('#autoReplyText').value.trim(),cooldownHours:Number($('#autoReplyCooldown').value),autoReplyRoles:[['autoRoleDispatch','dispatch'],['autoRoleAttendance','attendance'],['autoRoleSupport','support']].filter(([id])=>$('#'+id).checked).map(([,role])=>role)})});attendanceButtons();attendanceNotice('Configuração salva.');}catch(e){attendanceNotice(e.message,true);}};
   $('#newConversation').onclick=async()=>{try{const instance=$('#newConversationLine').value,phone=$('#newConversationPhone').value.trim();if(!instance||!phone)throw new Error('Escolha a linha e informe o telefone com país e DDD.');const item=await api('/api/attendance/conversations?limit=50',{method:'POST',body:JSON.stringify({instance,phone,name:$('#newConversationName').value.trim()})});await loadAttendance();await openConversation(item.id);attendanceNotice('Conversa aberta sem enviar mensagem.');}catch(e){attendanceNotice(e.message,true);}};
   function teamMode(active){teamView=active;$('#attendanceAdminSettings').classList.toggle('hidden',active&&teamPrincipal?.role!=='admin');applyAreaVisibility();}
+  function clearTeamAuthentication(message='Você saiu da central.'){
+    teamAuthenticationGeneration++;teamToken='';teamCookieSession=false;teamPrincipal=null;teamAccessOpen=true;
+    state=null;leads=[];models=[];selectedLeadIds.clear();reviewGeneration++;
+    clearAttendanceSession();clearExpansionSession();$('#attendanceAttachment').value='';$('#teamPassword').value='';
+    teamMode(true);showArea('attendance',false);$('#attendanceAdminSettings').classList.add('hidden');
+    renderSummary();renderInstances();renderLeads();renderCampaigns();renderModels();renderOnboarding();$('#teamLoginNotice').textContent=message;
+  }
+  async function restoreTeamSession(){
+    if(connectorMode||!['http:','https:'].includes(window.location?.protocol))return false;
+    const generation=teamAuthenticationGeneration;
+    try{
+      const response=await fetch('/api/team/session',{headers:{accept:'application/json'},credentials:'same-origin',cache:'no-store'});
+      const data=await response.json().catch(()=>({}));
+      if(generation!==teamAuthenticationGeneration||connectorMode)return false;
+      if(!response.ok){if(response.status===401)clearTeamAuthentication('Entre com seu usuário individual.');else $('#teamLoginNotice').textContent=data.error||'Não foi possível recuperar sua sessão. Tente atualizar a página.';return false;}
+      if(!data.cookieSession||!data.principal?.id||!['admin','operator'].includes(data.principal.role))return false;
+      teamCookieSession=true;teamToken='';teamPrincipal=data.principal;attendanceLoggedOut=false;teamAccessOpen=false;
+      teamMode(true);showArea('attendance',false);renderOnboarding();
+      if(canManage())await load('Sessão recuperada. Painel atualizado.');else await loadAttendance();
+      return true;
+    }catch(e){if(generation===teamAuthenticationGeneration)$('#teamLoginNotice').textContent='Não foi possível recuperar a sessão. Verifique sua conexão e atualize a página.';return false;}
+  }
   $('#saveTeamAccount').onclick=async()=>{
     if(savingTeamAccount)return;
-    const sessionToken=teamToken,sessionUserId=teamPrincipal?.id;
+    const sessionToken=teamToken,sessionUserId=teamPrincipal?.id,sessionGeneration=teamAuthenticationGeneration;
     try{
       if(!canEditOwnAccount())throw new Error('Entre com sua conta individual para alterar seu acesso.');
       const username=$('#accountUsername').value.trim().toLowerCase(),currentPassword=$('#accountCurrentPassword').value,newPassword=$('#accountNewPassword').value,confirmation=$('#accountConfirmPassword').value;
@@ -827,14 +908,27 @@
       if(newPassword!==confirmation)throw new Error('A confirmação da nova senha não confere.');
       savingTeamAccount=true;renderAccessState();$('#teamAccountNotice').textContent='Salvando seu acesso…';
       const result=await api('/api/team/account',{method:'PUT',body:JSON.stringify({username,currentPassword,newPassword})});
-      if(teamToken!==sessionToken||teamPrincipal?.id!==sessionUserId)return;
+      if(teamToken!==sessionToken||teamPrincipal?.id!==sessionUserId||teamAuthenticationGeneration!==sessionGeneration)return;
       const nextUsername=typeof result.principal?.username==='string'?result.principal.username:username;
-      teamToken='';teamPrincipal=null;teamAccessOpen=true;clearAttendanceSession();clearExpansionSession();$('#attendanceAttachment').value='';$('#teamPassword').value='';$('#teamUsername').value=nextUsername;resetTeamAccountForm();teamMode(true);showArea('attendance',false);$('#attendanceAdminSettings').classList.add('hidden');renderOnboarding();$('#teamLoginNotice').textContent='Seu acesso foi atualizado. Todas as sessões desta conta foram encerradas. Entre novamente com seu usuário e sua senha.';$('#teamUsername').focus();
-    }catch(e){if(teamToken===sessionToken&&teamPrincipal?.id===sessionUserId)$('#teamAccountNotice').textContent=e.message;}
+      clearTeamAuthentication('Seu acesso foi atualizado. Todas as sessões desta conta foram encerradas. Entre novamente com seu usuário e sua senha.');$('#teamUsername').value=nextUsername;resetTeamAccountForm();$('#teamUsername').focus();
+    }catch(e){if(teamToken===sessionToken&&teamPrincipal?.id===sessionUserId&&teamAuthenticationGeneration===sessionGeneration)$('#teamAccountNotice').textContent=e.message;}
     finally{savingTeamAccount=false;renderAccessState();}
   };
-  $('#teamLoginButton').onclick=async()=>{const button=$('#teamLoginButton');if(button.disabled)return;button.disabled=true;try{if(connectorMode)throw new Error('A equipe deve entrar pelo acesso HTTPS da central pela internet, sem usar o conector local.');const response=await fetch('/api/team/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:$('#teamUsername').value.trim(),password:$('#teamPassword').value})});const data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível entrar.');clearExpansionSession();attendanceLoggedOut=false;teamToken=data.token;teamPrincipal=data.principal;teamAccessOpen=false;$('#teamPassword').value='';teamMode(true);showArea('attendance',false);if(canManage())await load();else await loadAttendance();renderOnboarding();$('#teamLoginNotice').textContent=(teamPrincipal.name||teamPrincipal.username||$('#teamUsername').value)+': '+'Você entrou na central.';}catch(e){$('#teamLoginNotice').textContent=e.message;}finally{button.disabled=false;}};
-  $('#teamLogout').onclick=async()=>{try{await api('/api/team/logout',{method:'POST'});}finally{teamToken='';teamPrincipal=null;teamAccessOpen=false;clearAttendanceSession();clearExpansionSession();$('#attendanceAttachment').value='';teamMode(true);showArea('attendance',false);$('#attendanceAdminSettings').classList.add('hidden');$('#teamLoginNotice').textContent='Você saiu da central.';renderOnboarding();}};
+  $('#teamLoginButton').onclick=async()=>{
+    const button=$('#teamLoginButton');if(button.disabled)return;button.disabled=true;const generation=++teamAuthenticationGeneration;
+    try{
+      if(connectorMode)throw new Error('A equipe deve entrar pelo acesso HTTPS da central pela internet, sem usar o conector local.');
+      const response=await fetch('/api/team/login',{method:'POST',headers:{'content-type':'application/json','x-panel-session':'cookie'},credentials:'same-origin',body:JSON.stringify({username:$('#teamUsername').value.trim(),password:$('#teamPassword').value})});const data=await response.json();
+      if(generation!==teamAuthenticationGeneration)return;if(!response.ok)throw new Error(data.error||'Não foi possível entrar.');
+      clearExpansionSession();attendanceLoggedOut=false;teamCookieSession=data.cookieSession===true;teamToken=teamCookieSession?'':data.token;teamPrincipal=data.principal;teamAccessOpen=false;$('#teamPassword').value='';teamMode(true);showArea('attendance',false);
+      if(canManage())await load();else await loadAttendance();renderOnboarding();if(generation===teamAuthenticationGeneration)$('#teamLoginNotice').textContent=(teamPrincipal.name||teamPrincipal.username||$('#teamUsername').value)+': Você entrou na central.';
+    }catch(e){if(generation===teamAuthenticationGeneration)$('#teamLoginNotice').textContent=e.message;}finally{button.disabled=false;}
+  };
+  $('#teamLogout').onclick=async()=>{
+    teamAuthenticationGeneration++;
+    try{await api('/api/team/logout',{method:'POST'});clearTeamAuthentication();}
+    catch(e){if(e.status===401)clearTeamAuthentication();else $('#teamLoginNotice').textContent='Não foi possível encerrar sua sessão. Verifique a conexão e clique em Sair novamente.';}
+  };
   async function loadTeamUsers(){const users=await api('/api/team/users');$('#teamUsers').innerHTML=(Array.isArray(users)?users:users.users||[]).map(user=>`<div class="row"><span>${esc(user.name)} (${esc(user.username)}) · ${esc(user.role)}</span><button class="danger" data-delete-user="${esc(user.id)}">Remover acesso</button></div>`).join('')||'Nenhum usuário cadastrado.';}
   $('#refreshTeamUsers').onclick=()=>loadTeamUsers().catch(e=>$('#teamUsersNotice').textContent=e.message);
   $('#createTeamUser').onclick=async()=>{try{await api('/api/team/users',{method:'POST',body:JSON.stringify({name:$('#newTeamName').value.trim(),username:$('#newTeamUsername').value.trim(),password:$('#newTeamPassword').value,role:$('#newTeamRole').value})});$('#newTeamPassword').value='';await loadTeamUsers();$('#teamUsersNotice').textContent='Usuário cadastrado.';}catch(e){$('#teamUsersNotice').textContent=e.message;}};
@@ -842,10 +936,10 @@
   $('#recordAudio').onclick=async()=>{try{if(!window.isSecureContext||!navigator.mediaDevices||typeof MediaRecorder==='undefined')throw new Error('A gravação exige HTTPS e um navegador com acesso ao microfone. Você pode enviar um arquivo de áudio.');if(!activeConversation||!attendanceSettings.attendanceEnabled)throw new Error('Selecione uma conversa com envios habilitados.');recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});const mimeType=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(type=>MediaRecorder.isTypeSupported(type));if(!mimeType)throw new Error('Este navegador não oferece um formato de áudio compatível.');recordingConversation=activeConversation.id;const chunks=[];recorder=new MediaRecorder(recordingStream,{mimeType});let bytes=0;recorder.ondataavailable=event=>{if(event.data.size){chunks.push(event.data);bytes+=event.data.size;if(bytes>6*1024*1024&&recorder.state==='recording')recorder.stop();}};recorder.onstop=()=>{recordingStream.getTracks().forEach(track=>track.stop());$('#stopAudio').classList.add('hidden');$('#recordAudio').classList.remove('hidden');if(bytes>6*1024*1024){attendanceNotice('Gravação excedeu 6 MB. Grave um áudio menor.',true);return;}recordedBlob=new Blob(chunks,{type:mimeType.split(';')[0]});const url=URL.createObjectURL(recordedBlob);audioUrls.add(url);$('#recordedAudioPreview').src=url;$('#recordedAudioPreview').classList.remove('hidden');$('#sendRecordedAudio').classList.remove('hidden');attendanceButtons();attendanceNotice('Ouça a gravação antes de enviar.');};recorder.start(1000);$('#recordAudio').classList.add('hidden');$('#stopAudio').classList.remove('hidden');attendanceNotice('Gravando. Clique em Parar gravação.');}catch(e){recordingStream?.getTracks().forEach(track=>track.stop());attendanceNotice(e.message,true);}};
   $('#stopAudio').onclick=()=>{if(recorder?.state==='recording')recorder.stop();};
   $('#sendRecordedAudio').onclick=async()=>{if(!recordedBlob||sendingAttendance)return;try{if(claimedConversation!==recordingConversation)throw new Error('Assuma o atendimento antes de responder.');if(activeConversation?.id!==recordingConversation)throw new Error('A conversa mudou. Grave novamente para o destinatário correto.');sendingAttendance=true;attendanceButtons();await api('/api/attendance/conversations/'+encodeURIComponent(recordingConversation)+'/claim?limit=50',{method:'POST'});const audioBase64=await readAudio(recordedBlob);const recordKey=recordingConversation+'|record|'+audioBase64;const recordResult=await api('/api/attendance/conversations/'+encodeURIComponent(recordingConversation)+'/messages',{method:'POST',body:JSON.stringify({requestId:requestIdFor(recordKey),audio:{base64:audioBase64,mimeType:recordedBlob.type}})});if(recordResult.status==='unknown')throw new Error('Envio de audio sem confirmacao. Confira o WhatsApp antes de reenviar.');attendanceRequests.delete(recordKey);if(!attendanceLoggedOut){recordedBlob=null;$('#recordedAudioPreview').classList.add('hidden');$('#sendRecordedAudio').classList.add('hidden');await refreshConversation(recordingConversation);}attendanceNotice('Áudio enviado.');}catch(e){attendanceNotice(e.message,true);}finally{sendingAttendance=false;attendanceButtons();}};
-  window.setInterval?.(()=>{if(!attendanceLoggedOut&&document.visibilityState==='visible'&&(teamToken||connectorMode||token())&&!sendingAttendance)loadAttendance(true).catch(e=>attendanceNotice(e.message,true));},15000);
+  window.setInterval?.(()=>{if(!attendanceLoggedOut&&document.visibilityState==='visible'&&(hasTeamSession()||connectorMode||token())&&!sendingAttendance)loadAttendance(true).catch(e=>attendanceNotice(e.message,true));},15000);
   let refreshingLineStatus=false;
-  window.setInterval?.(async()=>{if(refreshingLineStatus||attendanceLoggedOut||!canManage()||document.visibilityState!=='visible'||!['settings','remittances'].includes(activeArea)||!(teamToken||connectorMode||token())||testSending)return;refreshingLineStatus=true;try{const latest=await api('/api/status');if(!attendanceLoggedOut){state=latest;renderSummary();renderInstances();}}catch{}finally{refreshingLineStatus=false;}},15000);
-  window.addEventListener('beforeunload',()=>{teamToken='';clearAttendanceSession();for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls.clear();});
+  window.setInterval?.(async()=>{if(refreshingLineStatus||attendanceLoggedOut||!canManage()||document.visibilityState!=='visible'||!['settings','remittances'].includes(activeArea)||!(hasTeamSession()||connectorMode||token())||testSending)return;refreshingLineStatus=true;try{const latest=await api('/api/status');if(!attendanceLoggedOut){state=latest;renderSummary();renderInstances();}}catch{}finally{refreshingLineStatus=false;}},15000);
+  window.addEventListener('beforeunload',()=>{teamAuthenticationGeneration++;teamToken='';teamCookieSession=false;clearAttendanceSession();for(const url of audioUrls)URL.revokeObjectURL(url);audioUrls.clear();});
   showArea('dashboard',false);renderOnboarding();
-  detectConnector().then((found)=>{if(found)load('Conector local reconhecido. Painel atualizado.').catch(e=>notice(e.message,'error'))});
+  detectConnector().then((found)=>{if(found)return load('Conector local reconhecido. Painel atualizado.').catch(e=>notice(e.message,'error'));return restoreTeamSession();});
 </script></body></html>

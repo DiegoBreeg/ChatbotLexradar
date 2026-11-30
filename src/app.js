@@ -1,6 +1,7 @@
 import { URL } from 'node:url';
 import { bearer, readBody, sendJson, serveIndex, tokenMatches } from './http.js';
 import { createActivationLimiter } from './activation-rate-limit.js';
+import { assertPanelOrigin, assertPanelSessionRequest, panelSessionToken, setPanelSessionCookie, clearPanelSessionCookie } from './services/panel-session.js';
 
 export function createHandler({ service, config, activation, attendance, team, mediaStore, expansion, temperatureService, retention, review, testSend, activationLimiter = createActivationLimiter() }) {
   const authorized = (req, role) => {
@@ -62,12 +63,31 @@ export function createHandler({ service, config, activation, attendance, team, m
       }
       if (!url.pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'Rota nao encontrada.' });
       if (team && req.method === 'POST' && url.pathname === '/api/team/login') {
+        const cookieSession = req.headers['x-panel-session'] === 'cookie';
+        if (cookieSession) assertPanelOrigin(req);
         const { json } = await readBody(req, 4096);
         const address = req.headers['x-connector-public'] === '1' ? req.headers['x-connector-client-ip'] || req.socket.remoteAddress : req.socket.remoteAddress;
-        return sendJson(res, 200, await team.login(json, address));
+        const session = await team.login(json, address);
+        if (cookieSession) {
+          setPanelSessionCookie(req, res, session.token, session.expiresAt);
+          return sendJson(res, 200, { principal: session.principal, expiresAt: session.expiresAt, cookieSession: true });
+        }
+        return sendJson(res, 200, session);
       }
       const rootAuthorized = authorized(req, 'admin');
-      const principal = rootAuthorized ? { role: 'root' } : team?.authenticate(bearer(req));
+      const explicitToken = bearer(req);
+      const cookieToken = !explicitToken ? panelSessionToken(req) : '';
+      if (cookieToken) assertPanelSessionRequest(req);
+      const sessionToken = explicitToken || cookieToken;
+      const principal = rootAuthorized ? { role: 'root' } : team?.authenticate(sessionToken);
+      if (team && req.method === 'GET' && url.pathname === '/api/team/session') {
+        const session = team.session(sessionToken);
+        if (!session) {
+          if (cookieToken) clearPanelSessionCookie(req, res);
+          return sendJson(res, 401, { error: 'Sua sessao expirou. Entre novamente.' });
+        }
+        return sendJson(res, 200, { ...session, cookieSession: Boolean(cookieToken) });
+      }
       if (review && url.pathname.startsWith('/api/review/')) {
         if (!principal) return sendJson(res, 401, { error: 'Nao autorizado.' });
         if (!['root', 'admin'].includes(principal.role)) return sendJson(res, 403, { error: 'Apenas administradores podem revisar destinatários.' });
@@ -110,11 +130,18 @@ export function createHandler({ service, config, activation, attendance, team, m
         if (!principal) return sendJson(res, 401, { error: 'Nao autorizado.' });
         const { json } = await readBody(req, 4096);
         const address = req.headers['x-connector-public'] === '1' ? req.headers['x-connector-client-ip'] || req.socket.remoteAddress : req.socket.remoteAddress;
-        return sendJson(res, 200, await team.updateAccount(json, principal, address));
+        const result = await team.updateAccount(json, principal, address);
+        clearPanelSessionCookie(req, res);
+        return sendJson(res, 200, result);
       }
       if (team && req.method === 'POST' && url.pathname === '/api/team/logout') {
-        if (!principal) return sendJson(res, 401, { error: 'Nao autorizado.' });
-        team.logout(bearer(req)); return sendJson(res, 200, { ok: true });
+        if (!principal) {
+          clearPanelSessionCookie(req, res);
+          return sendJson(res, 401, { error: 'Nao autorizado.' });
+        }
+        team.logout(sessionToken);
+        clearPanelSessionCookie(req, res);
+        return sendJson(res, 200, { ok: true });
       }
       if (team && url.pathname === '/api/team/users' && req.method === 'GET') return sendJson(res, 200, team.listUsers(principal));
       if (team && url.pathname === '/api/team/users' && req.method === 'POST') { const { json } = await readBody(req, 4096); return sendJson(res, 201, await team.createUser(json, principal)); }
@@ -179,6 +206,7 @@ export function createHandler({ service, config, activation, attendance, team, m
         }
         return sendJson(res, 404, { error: 'Rota nao encontrada.' });
       }
+      if (url.pathname.startsWith('/api/campaigns') && !rootAuthorized && principal?.role !== 'admin') return sendJson(res, principal ? 403 : 401, { error: principal ? 'Apenas administradores podem gerenciar remessas.' : 'Nao autorizado.' });
       if (!rootAuthorized && principal?.role !== 'admin' && !admin(req, res)) return;
       if (testSend && url.pathname.startsWith('/api/test-messages')) {
         if (req.method === 'GET' && url.pathname === '/api/test-messages/contacts') return sendJson(res, 200, testSend.contacts({ search: url.searchParams.get('search') || '', type: url.searchParams.get('type') || '' }));
@@ -217,12 +245,18 @@ export function createHandler({ service, config, activation, attendance, team, m
       match = url.pathname.match(/^\/api\/instances\/([^/]+)\/primary$/);
       if (req.method === 'POST' && match) return sendJson(res, 200, service.setPrimaryInstance(match[1]));
       if (req.method === 'POST' && url.pathname === '/api/campaigns') { const { json } = await readBody(req); return sendJson(res, 201, service.createCampaign(json)); }
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)$/);
+      if (req.method === 'PUT' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.updateCampaignDraft(decodeURIComponent(match[1]), json)); }
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/pending\/preview$/);
+      if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.previewPendingCampaign(decodeURIComponent(match[1]), json)); }
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/pending$/);
+      if (req.method === 'PUT' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.updatePendingCampaign(decodeURIComponent(match[1]), json)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/activate$/);
-      if (req.method === 'POST' && match) { const { json } = await readBody(req, 5 * 1024 * 1024); validateReviewSelection(json, json.leadIds); return sendJson(res, 200, service.activateCampaign(match[1], json.leadIds)); }
+      if (req.method === 'POST' && match) { const { json } = await readBody(req, 5 * 1024 * 1024); validateReviewSelection(json, json.leadIds); return sendJson(res, 200, service.activateCampaign(decodeURIComponent(match[1]), json.leadIds, json.expectedConfigurationVersion)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/pause$/);
       if (req.method === 'POST' && match) { service.pauseCampaign(match[1]); return sendJson(res, 200, { ok: true }); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/resume$/);
-      if (req.method === 'POST' && match) return sendJson(res, 200, service.resumeCampaign(decodeURIComponent(match[1])));
+      if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.resumeCampaign(decodeURIComponent(match[1]), json.expectedConfigurationVersion, json.acknowledgeFrozenModel === true)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/routing$/);
       if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.setCampaignRouting(match[1], json)); }
       return sendJson(res, 404, { error: 'Rota nao encontrada.' });

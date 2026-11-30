@@ -2,12 +2,14 @@ ATUALIZAR LEXRADAR BOT
 
 1. Extraia todos os arquivos deste ZIP.
 2. Abra AtualizarLexRadarBot.cmd com dois cliques, na sua conta normal do Windows.
-3. Na janela, cole o codigo recebido do suporte e clique em Atualizar.
+3. Confira o titulo revisao 4. Se ja usa o bot neste computador, deixe o codigo vazio e clique em Atualizar.
 4. Aguarde a mensagem de conclusao. Clique em Abrir LexRadar Bot.
 
 O atualizador baixa o pacote correto e guarda a configuracao anterior em backup.
 Nao e necessario abrir PowerShell, escolher uma pasta ou colar comandos.
-O codigo de ativacao e fornecido separadamente. Ele e de uso unico e tem validade.
+Atualizar uma instalacao ja ativada nesta producao preserva o acesso e nao usa outro codigo.
+Codigo novo e necessario somente na primeira ativacao ou migracao de outra producao.
+O codigo e fornecido separadamente, de uso unico e tem validade. Nao reutilize codigos antigos.
 
 Se aparecer uma falha, clique em Copiar relatorio e envie o texto ao suporte.
 Aguarde a orientacao antes de repetir: o codigo pode ter sido utilizado.

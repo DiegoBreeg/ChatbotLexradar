@@ -45,6 +45,59 @@ function panel(handler = async () => ({})) {
   return {elements,requests,run:(source)=>vm.runInContext(source,context)};
 }
 
+function prepareCampaignForm(ui){ui.run(`state={instances:[{id:'a',name:'Linha A',enabled:true,state:'open',operationalMode:'primary'},{id:'b',name:'Linha B',enabled:true,state:'open'},{id:'c',name:'Linha C',enabled:true,state:'open'},{id:'support',name:'Suporte',role:'support',enabled:true},{id:'paused',name:'Pausada',enabled:true,operationalMode:'paused'}],campaigns:[{id:'campaign',name:'Remessa anterior',status:'paused',routingMode:'round_robin',modelId:'m1',modelVersion:1,template:'Texto antigo',configurationVersion:1,instanceIds:['a'],minDelayMs:30000,maxDelayMs:90000}]};$('#primaryInstance').value='a';$('#routingMode').value='round_robin';$('#campaignAllLines').checked=true;$('#minDelay').value='30';$('#maxDelay').value='90';$('#failoverMode').value='manual';$('#scheduleEnabled').value='true';$('#scheduleStart').value='09:00';$('#scheduleEnd').value='18:00';load=async()=>{};`);}
+const pendingCampaignPlan=()=>({pendingCount:22,changedMessages:22,next:{modelName:'Quente',modelVersion:3,instanceIds:['a','b','c'],minDelayMs:30000,maxDelayMs:90000},preview:{message:'Mensagem preenchida para conferir'},reviewToken:'synthetic-review-token',expiresAt:new Date(Date.now()+300000).toISOString()});
+
+test('new round-robin remittances include every enabled dispatch line and the saved model version',async()=>{
+  const ui=panel();prepareCampaignForm(ui);
+  await ui.run(`$('#createCampaign').onclick()`);
+  assert.equal(ui.requests.length,1);const input=JSON.parse(ui.requests[0].body);
+  assert.equal(input.modelId,'m1');assert.equal(input.modelVersion,3);assert.deepEqual(input.instanceIds,['a','b','c']);assert.deepEqual(input.fallbackInstanceIds,['b','c']);assert.equal(input.minDelayMs,30000);assert.equal(input.maxDelayMs,90000);
+});
+
+test('a single selected line cannot silently create a remittance described as round robin',async()=>{
+  const ui=panel();prepareCampaignForm(ui);ui.run(`$('#campaignAllLines').checked=false;`);
+  await ui.run(`$('#createCampaign').onclick()`);
+  assert.equal(ui.requests.length,0);assert.match(ui.elements.get('notice').textContent,/rodízio precisa de pelo menos duas linhas/);
+});
+
+test('remittance list exposes the saved model, text, actual lines and interval',()=>{
+  const ui=panel();prepareCampaignForm(ui);ui.run('renderCampaigns()');
+  const content=ui.elements.get('campaigns').innerHTML;
+  assert.match(content,/Texto antigo/);assert.match(content,/30–90 segundos/);assert.match(content,/Rodízio: 1 linha/);assert.match(content,/modelo salvo mudou/);assert.match(content,/Revisar pendentes/);
+});
+
+test('draft revision confirmation shows the proposed message and preserves the remittance name',async()=>{
+  const ui=panel();prepareCampaignForm(ui);ui.run(`confirm=message=>{draftConfirmation=message;return false;};`);
+  await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'update-draft',id:'campaign'}})}})`);
+  assert.match(ui.run('draftConfirmation'),/Olá \{\{nome\}\}/);assert.equal(ui.requests.length,0);
+});
+
+test('pending review requires a separate confirmation and never activates or resumes the queue',async()=>{
+  const ui=panel(async path=>path.endsWith('/preview')?pendingCampaignPlan():{updated:22});prepareCampaignForm(ui);
+  await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'review-pending',id:'campaign'}})}})`);
+  assert.equal(ui.requests.length,1);assert.equal(ui.requests[0].path,'/api/campaigns/campaign/pending/preview');assert.match(ui.elements.get('pendingCampaignMessage').textContent,/Mensagem preenchida/);
+  assert.equal(JSON.parse(ui.requests[0].body).name,'Remessa anterior');
+  await ui.run(`$('#confirmPendingCampaign').onclick()`);
+  assert.equal(ui.requests.length,2);assert.equal(ui.requests[1].path,'/api/campaigns/campaign/pending');const input=JSON.parse(ui.requests[1].body);
+  assert.equal(input.confirmed,true);assert.equal(input.reviewToken,'synthetic-review-token');assert.equal(input.expectedConfigurationVersion,1);assert.deepEqual(input.instanceIds,['a','b','c']);assert.equal(ui.run('pendingCampaignReview'),null);
+});
+
+test('starting another pending review immediately invalidates the old save action',async()=>{
+  let finish;const ui=panel(async()=>new Promise(resolve=>{finish=resolve;}));prepareCampaignForm(ui);
+  ui.run(`pendingCampaignReview={id:'campaign',pendingCount:22,reviewToken:'old'};`);
+  const pending=ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'review-pending',id:'campaign'}})}})`);
+  assert.equal(ui.run('pendingCampaignReview'),null);await ui.run(`$('#confirmPendingCampaign').onclick()`);assert.equal(ui.requests.length,1);
+  finish(pendingCampaignPlan());await pending;
+});
+
+test('editing the message model or cancelling a preview prevents applying the previous pending text',async()=>{
+  const ui=panel(async()=>pendingCampaignPlan());prepareCampaignForm(ui);
+  await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'review-pending',id:'campaign'}})}})`);
+  ui.run(`$('#modelText').value='Outro texto';$('#modelText').dispatchEvent(new Event('input'));`);
+  await ui.run(`$('#confirmPendingCampaign').onclick()`);assert.equal(ui.requests.length,1);assert.equal(ui.run('pendingCampaignReview'),null);assert.equal(ui.elements.get('pendingCampaignMessage').textContent,'');
+});
+
 test('a personal test requires no lead and sends only the reviewed personal recipient once',async()=>{
   const ui=panel(async(path,options)=>path.endsWith('/preview')?{instanceId:'line1',instance:'line',label:'Equipe',phone:'5531999992222',message:'Meu teste'}:{status:'sent'});
   ui.elements.get('testInstance').value='line1';ui.elements.get('testPhone').value='31999992222';ui.elements.get('testMessage').value='Meu teste';
@@ -515,7 +568,7 @@ test('a stale approval keeps 16 selections, refreshes valid ids explicitly and n
 
 test('a stale campaign activation reports the selection conflict without automatic queue retry',async()=>{
   const ui=panel(async()=>{const error=new Error('Há contatos que não pertencem mais ao filtro escolhido.');error.status=409;throw error;});
-  ui.run(`reviewFacets={sources:[],codes:[]};reviewImportStamp='review-old';selectedLeadIds.add('chosen');activationButton={dataset:{campaignAction:'activate',id:'campaign'},disabled:false};`);
+  ui.run(`state={campaigns:[{id:'campaign',status:'draft',configurationVersion:1,instanceIds:[],template:'Texto revisado'}]};reviewFacets={sources:[],codes:[]};reviewImportStamp='review-old';selectedLeadIds.add('chosen');activationButton={dataset:{campaignAction:'activate',id:'campaign'},disabled:false};`);
   await ui.run(`$('#campaigns').onclick({target:{closest:()=>activationButton}})`);
   assert.equal(ui.requests.length,1);assert.equal(ui.requests[0].path,'/api/campaigns/campaign/activate');
   assert.equal(ui.run('selectedLeadIds.size'),1);

@@ -1,18 +1,32 @@
 # Guia do painel LexRadar — Central de Expansão
 
-Atualizado em 07/11/2026. Guia das funções do painel. O endereço e os modos de operação são informados pelo responsável de cada instalação.
+Atualizado em 30/11/2026. Guia das funções do painel. O endereço, os modos e a configuração operacional são informados pelo responsável de cada instalação.
 
-Salvar um modelo, aprovar contatos ou criar uma remessa em rascunho não envia mensagens. **Ativar com selecionados** prepara a fila dos contatos aprovados escolhidos; seu processamento respeita conexão, limites, intervalos e janela. Confira os destinatários antes de ativar. Envios, resposta automática, classificação e limpeza têm configurações próprias. Importar do LexRadar atualiza os contatos; não cria uma remessa automaticamente.
+Salvar um modelo, aprovar contatos ou criar uma remessa em rascunho não envia mensagens. **Ativar com selecionados** prepara a fila dos contatos aprovados escolhidos; o processamento respeita conexão, limites, intervalos e janela. Envios, resposta automática, classificação e limpeza possuem configurações próprias. Importar do LexRadar atualiza contatos sem criar uma remessa automaticamente.
 
 Consulte o [estado da implementação e as pendências de entrega](STATUS-EXPANSAO-2026-11-04.md) para saber o que já foi verificado e o que depende de teste real.
 
 ## Entrar e navegar
 
-Quem usa o painel para consultar ou atender acessa o endereço HTTPS fornecido à equipe e entra em **Acesso da equipe**, com usuário e senha individuais. O endereço atual é [srv2131161.hstgr.cloud](https://srv2131161.hstgr.cloud/).
+Quem usa o painel para consultar ou atender acessa o endereço HTTPS fornecido à equipe e entra em **Acesso da equipe**, com usuário e senha individuais. Use o endereço HTTPS fornecido pelo responsável da instalação.
+
+Após a atualização de 30/11, entre uma vez com sua conta. A sessão fica ativa por até oito horas e é recuperada ao atualizar a página com F5 no mesmo navegador. Use **Sair** ao terminar em computador compartilhado. Atualizar a página não exige reinstalar o programa.
 
 O conector é instalado somente nos computadores que precisam ler a base local do LexRadar. Ele abre o painel pelo atalho **LexRadar Bot**. Os demais computadores usam o navegador; conectar outro chip pelo QR Code não exige outro conector.
 
 Use o menu lateral para escolher **Dashboard**, **Remessas**, **Atendimento**, **Leads** e **Configurações**. Os campos em edição permanecem ao trocar de área. Antes de recarregar ou fechar a página, salve as alterações dos modelos e das regras. O botão **Acesso da equipe** no cabeçalho abre a conta; para encerrar a sessão individual, clique em **Sair**. Sem autenticação, o formulário de entrada aparece aberto. Pelo conector já reconhecido, permanece recolhido e orienta usar o endereço HTTPS para entrar com conta individual. Os controles administrativos e de conexão ficam em **Configurações**.
+
+### Atualizar o conector no computador que lê o LexRadar
+
+O atualizador revisão 4 e o conector beta.8 precisam ser executados nos computadores que usam o conector. Disponibilizar o pacote não atualiza automaticamente uma instalação.
+
+1. Baixe o [atualizador revisão 4](https://srv2131161.hstgr.cloud/downloads/LexRadar-Bot-Atualizador-20261130-r4.zip) e use **Extrair tudo**.
+2. Na pasta extraída, abra `AtualizarLexRadarBot.cmd` na conta normal do Windows, sem **Executar como administrador**.
+3. Confira **revisão 4** no título. Se a instalação já estiver ativada na mesma produção, deixe o código vazio para reutilizar a ativação existente.
+4. Clique em **Atualizar**, aguarde a conclusão e clique em **Abrir LexRadar Bot**.
+5. Se aparecer um erro, use **Copiar relatório** e encaminhe o texto ao suporte antes de repetir.
+
+Não é necessário reinstalar o programa do LexRadar nem inserir novamente um código antigo já usado. Computadores usados apenas pelo navegador não precisam do conector.
 
 ### O que cada perfil pode fazer
 
@@ -98,9 +112,9 @@ Dados ausentes são indicados pelo nome do campo e não são inventados. Em **Mo
 
 Os dados são preenchidos por contato. Um campo exigido pelo texto precisa existir na origem sincronizada ou na configuração correspondente. A prévia informa os dados ausentes; o sistema não inventa placa, data, AIT ou valor da multa. Os campos disponíveis no código não garantem que a versão instalada do conector ou a base do cliente já forneçam todos eles.
 
-O beta.5 instalado ainda não exporta AIT. O beta.6 disponível para homologação acrescenta essa leitura quando o dado existir no LexRadar; disponibilizar o download não atualiza o computador automaticamente. A origem normalizada do valor da multa ainda precisa ser conferida. Os nomes Quente, Morno e Frio dos modelos não classificam os contatos automaticamente.
+A disponibilidade de AIT, valor da multa e demais campos depende dos dados na origem e da versão do conector realmente instalada. Atualizar para o beta.8 não cria dados ausentes no LexRadar. Os nomes Quente, Morno e Frio dos modelos não classificam os contatos automaticamente.
 
-Editar ou excluir um modelo preserva o texto de remessas já preparadas. Para usar a versão revisada, gere nova prévia e prepare uma nova remessa. Salvar modelos é feito no painel e não exige outro instalador.
+Editar ou excluir um modelo preserva o texto de remessas já preparadas. Para usar a versão revisada em um rascunho, use **Atualizar rascunho com a configuração acima**. Se a remessa já tiver fila, pause e use **Revisar pendentes com a configuração acima**, conforme o procedimento abaixo. Salvar modelos é feito no painel e não exige outro instalador.
 
 ### Preparar e conferir
 
@@ -109,9 +123,26 @@ Editar ou excluir um modelo preserva o texto de remessas já preparadas. Para us
 3. Confira o texto e as variáveis. Se faltar um dado, corrija a origem ou o modelo antes de continuar.
 4. Volte a **Leads**, selecione os destinatários corretos e aprove os contatos após a revisão. Confira se são compatíveis com o tipo do modelo.
 5. Volte a **Remessas** e confira modelo, linha principal, outras linhas, distribuição, intervalos e janela de envio.
-6. Em **Outras linhas do rodízio / contingência**, selecione as linhas participantes ou use **Selecionar todas**. O rodízio só usa as linhas elegíveis da remessa e respeita pausa, conexão e limites.
+6. Em **Distribuição**, escolha **Rodízio entre linhas de disparo**. A opção **Incluir todas as linhas habilitadas no rodízio** vem marcada; confira a quantidade e os nomes no resumo. Para escolher somente algumas linhas, desmarque essa opção e selecione as participantes. O rodízio precisa de pelo menos duas linhas e só usa as linhas elegíveis incluídas na remessa, respeitando pausa, conexão e limites.
 7. Clique em **Criar campanha em rascunho**.
-8. Na lista **Campanhas e roteamento**, confira o rascunho e clique em **Ativar com selecionados** para preparar a fila dos contatos selecionados e aprovados.
+8. Na lista **Campanhas e roteamento**, confira o nome e a versão do modelo, **Ver texto desta remessa**, as linhas, os intervalos salvos e a janela. Depois clique em **Ativar com selecionados** e confira a confirmação para preparar a fila dos contatos selecionados e aprovados.
+
+O intervalo mínimo/máximo está em **segundos** e vale entre os envios da mesma remessa, contado após a resposta do provedor. A janela de horário também precisa permitir o envio. Alterar os campos do formulário não modifica automaticamente uma remessa já criada.
+
+### Atualizar rascunho ou revisar uma fila pausada
+
+Para um rascunho sem mensagens preparadas, ajuste o formulário **Preparar remessa**, salve o modelo e clique em **Atualizar rascunho com a configuração acima** na remessa desejada. Confira novamente a mensagem, as linhas e os intervalos salvos antes de ativar. Um modelo alterado depois da criação do rascunho exige essa revisão.
+
+Para atualizar uma remessa que já tem mensagens pendentes:
+
+1. Clique em **Pausar**, se ela estiver ativa.
+2. Em **Preparar remessa**, escolha o modelo salvo e o atendente; confira as linhas participantes, os intervalos e a janela de envio.
+3. Na remessa pausada desejada, clique em **Revisar pendentes com a configuração acima**.
+4. Confira a quantidade de pendentes, a versão do modelo, as linhas, os intervalos e a prévia preenchida do primeiro contato pendente.
+5. Clique em **Salvar revisão sem enviar** e confirme. A prévia vale por cinco minutos; se os dados ou a configuração mudarem, gere outra prévia.
+6. A remessa continua **pausada**. Confira os dados salvos e, quando desejar iniciar, clique em **Retomar fila revisada**.
+
+A revisão altera somente mensagens pendentes que nunca tiveram uma tentativa. Os envios confirmados e as falhas anteriores ficam intactos. Não crie outra remessa para substituir os pendentes da anterior, pois isso pode incluir novamente contatos já enviados. Um envio em andamento ou sem confirmação, dados obrigatórios ausentes ou pendentes já tentados impedem essa revisão; confira o motivo exibido antes de continuar.
 
 **Exemplo de mil destinatários:** escolha o arquivo/lote em Leads, use **Selecionar todos do filtro**, confira a quantidade de 1.000, revise/aprove e prepare a remessa. Não é necessário abrir vinte páginas para marcar todos. Mil destinatários não exigem mil números de WhatsApp nem mil conectores. A fila continua sem enviar enquanto os envios estiverem desligados.
 
@@ -125,7 +156,7 @@ Os filtros selecionam remessas com movimentação no recorte. Seus totais e prog
 - O progresso separa enviados, pendentes, falhas e resultados **sem confirmação**. Fim do processamento não significa que todos receberam.
 - **Ver detalhes** mostra destinatários, texto histórico, data/hora, linha, número usado no envio e resultado de envio/entrega. O número histórico não muda quando o chip da linha é trocado; quando ele não foi registrado, o painel informa essa ausência. A lista tem páginas próprias.
 - **Abrir** acessa a conversa vinculada ao envio, quando disponível.
-- **Pausar** interrompe os próximos envios daquela campanha; uma mensagem em processamento pode terminar. **Retomar fila** continua os pendentes sem recriar mensagens já confirmadas.
+- **Pausar** interrompe os próximos envios daquela campanha; uma mensagem em processamento pode terminar. **Retomar fila revisada** continua os pendentes sem recriar mensagens já confirmadas. Se o modelo salvo mudou, revise os pendentes antes de retomar.
 
 Mensagens sem confirmação exigem conferência antes de qualquer nova tentativa. O bot não repete automaticamente um envio ambíguo.
 

@@ -8,7 +8,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:ProductionUrl = 'https://srv2131161.hstgr.cloud/'
 $script:UpdaterScript = $PSCommandPath
-$script:UpdaterVersion = '20261106.3'
+$script:UpdaterVersion = '20261130.4'
 trap {
   if ($Mode -ne 'Worker') {
     try {
@@ -87,15 +87,16 @@ if ($Mode -eq 'Worker') {
     Write-UpdaterJson $statusPath @{ status='running'; message=$Message; at=[DateTime]::UtcNow.ToString('o') }
   }
   try {
-    if (!(Test-Path -LiteralPath $codePath -PathType Leaf)) { throw 'Codigo protegido nao encontrado.' }
-    $secretItem = Get-Item -LiteralPath $codePath -Force
-    if (($secretItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Arquivo privado inesperado.' }
-    $secureCode = (Get-Content -LiteralPath $codePath -Raw -Encoding UTF8).Trim() | ConvertTo-SecureString
-    Remove-Item -LiteralPath $codePath -Force
+    if (Test-Path -LiteralPath $codePath -PathType Leaf) {
+      $secretItem = Get-Item -LiteralPath $codePath -Force
+      if (($secretItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Arquivo privado inesperado.' }
+      $secureCode = (Get-Content -LiteralPath $codePath -Raw -Encoding UTF8).Trim() | ConvertTo-SecureString
+      Remove-Item -LiteralPath $codePath -Force
+    }
     . (Join-Path $PSScriptRoot 'Update-LexRadarProductionCore.ps1')
     $answer = Invoke-LexRadarProductionUpdate -ActivationCode $secureCode -WorkDirectory (Join-Path $job 'work') -Progress $progress
     if (!$answer -or $answer.PSObject.Properties.Name -notcontains 'connectionVerified' -or $answer.connectionVerified -ne $true) { throw 'Conexao nao confirmada.' }
-    $safe = [ordered]@{ status='success'; message='Atualização concluída. A conexão com a nova VPS foi verificada.'; at=[DateTime]::UtcNow.ToString('o'); upstreamUrl=$script:ProductionUrl; attemptId=[IO.Path]::GetFileName($job); updaterVersion=$script:UpdaterVersion }
+    $safe = [ordered]@{ status='success'; message='Atualização concluída. A conexão com o servidor foi verificada.'; at=[DateTime]::UtcNow.ToString('o'); upstreamUrl=$script:ProductionUrl; attemptId=[IO.Path]::GetFileName($job); updaterVersion=$script:UpdaterVersion }
     foreach ($key in @('backupDirectory','activationUsed','installedVersion','connectionVerified','bridgeRemoteVerified','reusedActivation','recoveryDirectory')) {
       if ($answer -and $answer.PSObject.Properties.Name -contains $key) { $safe[$key] = $answer.$key }
     }
@@ -121,7 +122,7 @@ $script:UpdaterJob = $null
 $script:UpdaterResult = $null
 $script:UpdaterFinished = $false
 $form = New-Object Windows.Forms.Form
-$form.Text = 'Atualizar LexRadar Bot — revisão 3'
+$form.Text = 'Atualizar LexRadar Bot — revisão 4'
 $form.ClientSize = New-Object Drawing.Size(610,440)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
@@ -129,16 +130,16 @@ $form.MaximizeBox = $false
 $form.Font = New-Object Drawing.Font('Segoe UI',10)
 
 $title = New-Object Windows.Forms.Label
-$title.Text = 'Conectar o LexRadar à nova VPS'
+$title.Text = 'Atualizar o LexRadar Bot'
 $title.Font = New-Object Drawing.Font('Segoe UI',15,[Drawing.FontStyle]::Bold)
 $title.SetBounds(24,20,560,34)
 $form.Controls.Add($title)
 $instructions = New-Object Windows.Forms.Label
-$instructions.Text = "1. Cole o código recebido do suporte.`r`n2. Clique em Atualizar e aguarde o resultado.`r`nA configuração anterior será guardada em backup."
+$instructions.Text = "1. Se já usa o bot neste computador, clique em Atualizar sem código.`r`n2. Aguarde a conclusão e clique em Abrir LexRadar Bot.`r`nA ativação e a configuração anterior serão preservadas."
 $instructions.SetBounds(24,64,560,70)
 $form.Controls.Add($instructions)
 $label = New-Object Windows.Forms.Label
-$label.Text = 'Código de ativação'
+$label.Text = 'Código de ativação (somente para primeira ativação ou migração)'
 $label.SetBounds(24,148,550,25)
 $form.Controls.Add($label)
 $codeInput = New-Object Windows.Forms.TextBox
@@ -186,16 +187,21 @@ $update.Add_Click({
   try {
     if ($script:UpdaterProcess -and !$script:UpdaterProcess.HasExited) { return }
     $plainCode = $codeInput.Text.Trim()
-    if ($plainCode -cnotmatch '^[A-Za-z0-9_-]{43}$') { $statusLabel.Text='Cole o código completo recebido do suporte (43 caracteres).'; $codeInput.Focus(); return }
+    if ($plainCode -and $plainCode -cnotmatch '^[A-Za-z0-9_-]{43}$') { $statusLabel.Text='Para atualizar a instalação existente, deixe o código vazio. Para uma nova ativação, cole os 43 caracteres.'; $codeInput.Focus(); return }
     $startPhase='CREATING_PRIVATE_ROOT'
     $jobs = Get-UpdaterRoot
     $startPhase='CREATING_ATTEMPT'
     $script:UpdaterJob = Join-Path $jobs ([Guid]::NewGuid().ToString('N'))
     Protect-UpdaterDirectory $script:UpdaterJob
     $startPhase='PROTECTING_ACTIVATION'
-    $secure = ConvertTo-SecureString $plainCode -AsPlainText -Force
-    try { $secure | ConvertFrom-SecureString | Set-Content -LiteralPath (Join-Path $script:UpdaterJob 'activation-code.dat') -Encoding UTF8 }
-    finally { $secure.Dispose(); $plainCode=$null; $codeInput.Clear() }
+    $secure = $null
+    try {
+      if ($plainCode) {
+        $secure = ConvertTo-SecureString $plainCode -AsPlainText -Force
+        $secure | ConvertFrom-SecureString | Set-Content -LiteralPath (Join-Path $script:UpdaterJob 'activation-code.dat') -Encoding UTF8
+      }
+    }
+    finally { if($secure){$secure.Dispose()}; $plainCode=$null; $codeInput.Clear() }
     $startPhase='STARTING_WORKER'
     $arguments = '-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $script:UpdaterScript + '" -Mode Worker -JobDirectory "' + $script:UpdaterJob + '"'
     $script:UpdaterProcess = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $arguments -WindowStyle Hidden -PassThru

@@ -78,10 +78,10 @@ function Invoke-LexRadarProductionHttp {
 }
 
 function Get-LexRadarProductionPackage([string]$WorkDirectory) {
-  $zip=Join-Path $WorkDirectory 'connector-beta7.zip'
-  try {Invoke-LexRadarProductionHttp -Uri 'https://srv2131161.hstgr.cloud/downloads/LexRadar-Bot-Connector-1.0.0-beta.7.zip' -OutFile $zip}
+  $zip=Join-Path $WorkDirectory 'connector-beta8.zip'
+  try {Invoke-LexRadarProductionHttp -Uri 'https://srv2131161.hstgr.cloud/downloads/LexRadar-Bot-Connector-1.0.0-beta.8.zip' -OutFile $zip}
   catch {throw (New-LexRadarProductionError 'download-failed' 'Nao foi possivel baixar a atualizacao. Confira a internet e tente novamente; o conector antigo nao foi alterado.')}
-  if((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine '5e0b08a848f82c08bc5de8de93d4a6e62bc02cc1a150007dd188e4192976d3f7'){throw (New-LexRadarProductionError 'download-hash' 'O arquivo baixado nao corresponde a atualizacao aprovada. O conector antigo nao foi alterado.')}
+  if((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine 'a3b61eec0f32377f79910f30350b40d4d5b356e2ac652498c39e3d474a9e4100'){throw (New-LexRadarProductionError 'download-hash' 'O arquivo baixado nao corresponde a atualizacao aprovada. O conector antigo nao foi alterado.')}
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $destination=Join-Path $WorkDirectory 'package'
   if(Test-Path -LiteralPath $destination){throw (New-LexRadarProductionError 'work-not-empty' 'Esta tentativa ja possui arquivos. Abra uma nova tentativa no atualizador.')}
@@ -111,7 +111,7 @@ function Get-LexRadarProductionPackage([string]$WorkDirectory) {
   finally {$archive.Dispose()}
   foreach($required in @('VERSION','connector-bootstrap.json','Common.ps1','Install-LexRadarConnector.ps1','Start-LexRadarConnector.ps1','Test-LexRadarConnector.ps1','Uninstall-LexRadarConnector.ps1','runtime\node.exe','runtime\LICENSE','package.json','src\bridge.js','client\connector-proxy.js')){if(-not(Test-Path -LiteralPath (Join-Path $destination $required) -PathType Leaf)){throw (New-LexRadarProductionError 'incomplete-package' 'O pacote de atualizacao esta incompleto. O conector antigo nao foi alterado.')}}
   $bootstrap=Get-Content -LiteralPath (Join-Path $destination 'connector-bootstrap.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-  if((Get-Content -LiteralPath (Join-Path $destination 'VERSION') -Raw).Trim() -ne '1.0.0-beta.7' -or $bootstrap.activationUrl -ne 'https://srv2131161.hstgr.cloud'){throw (New-LexRadarProductionError 'wrong-package' 'O pacote nao aponta para a producao aprovada. O conector antigo nao foi alterado.')}
+  if((Get-Content -LiteralPath (Join-Path $destination 'VERSION') -Raw).Trim() -ne '1.0.0-beta.8' -or $bootstrap.activationUrl -ne 'https://srv2131161.hstgr.cloud'){throw (New-LexRadarProductionError 'wrong-package' 'O pacote nao aponta para a producao aprovada. O conector antigo nao foi alterado.')}
   [pscustomobject]@{PackageRoot=$destination}
 }
 
@@ -239,7 +239,10 @@ function Invoke-LexRadarProductionUpdate {
         if($bridgeToken -cnotmatch '^[A-Za-z0-9_-]{43}$' -or $oldConfig.installationId -notmatch '^[A-Za-z0-9_-]{16,128}$'){throw 'Invalid existing activation'}
         Test-LexRadarProductionConnection $adminToken
         $installationId=$oldConfig.installationId;$reuse=$true
-      }catch{$adminToken=$null;$bridgeToken=$null}
+      }catch{
+        $adminToken=$null;$bridgeToken=$null
+        throw (New-LexRadarProductionError 'existing-activation-unavailable' 'Nao foi possivel validar a ativacao ja instalada. Confira a internet e envie o relatorio ao suporte. Nenhum codigo novo foi usado e a instalacao anterior foi preservada.')
+      }
     }
     $journalFile=Join-Path $WorkDirectory 'recovery.json'
     $journal=[ordered]@{schemaVersion=1;status='prepared';upstreamUrl=$origin;installationId=$installationId;activationState='not-attempted';originalHome=$ConnectorHome;backupDirectory=$backup;partialDirectory=$partial;preparedHome=$stage;oldMoved=$false;stageMoved=$false}
@@ -264,7 +267,7 @@ function Invoke-LexRadarProductionUpdate {
     $journal.activationState=$(if($activationUsed){'consumed'}else{'reused'});$journal.status='credentials-protected'
     $journal | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $journalFile -Encoding UTF8
     Test-LexRadarProductionConnection $adminToken
-    $seed=[ordered]@{version='1.0.0-beta.7';transport='https';upstreamUrl=$origin;installationId=$installationId;panelPort=$panelPort;syncIntervalMs=($interval*1000)}
+    $seed=[ordered]@{version='1.0.0-beta.8';transport='https';upstreamUrl=$origin;installationId=$installationId;panelPort=$panelPort;syncIntervalMs=($interval*1000)}
     $seed | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $stage 'config.json') -Encoding UTF8
     Protect-LexRadarProductionPath (Join-Path $stage 'config.json') $context.Sid
     if((Read-LexRadarProductionSecret (Join-Path $stage 'secrets\admin-token.dat')) -cne $adminToken -or (Read-LexRadarProductionSecret (Join-Path $stage 'secrets\bridge-token.dat')) -cne $bridgeToken){throw (New-LexRadarProductionError 'credential-protection' 'As credenciais nao puderam ser verificadas nesta conta. O conector antigo nao foi alterado.')}
@@ -287,11 +290,11 @@ function Invoke-LexRadarProductionUpdate {
     Assert-LexRadarProductionPath $ConnectorHome $context.Sid -Directory -Tree
     Test-LexRadarProductionInstalledFiles $packageRoot $ConnectorHome
     $config=Get-Content -LiteralPath (Join-Path $ConnectorHome 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    if($config.version -ne '1.0.0-beta.7' -or $config.transport -ne 'https' -or $config.upstreamUrl -ne $origin -or $config.installationId -ne $installationId -or $config.panelPort -ne $panelPort -or $config.syncIntervalMs -ne $interval*1000){throw (New-LexRadarProductionError 'final-config' 'A configuracao final nao corresponde a producao aprovada. A instalacao anterior sera preservada.')}
+    if($config.version -ne '1.0.0-beta.8' -or $config.transport -ne 'https' -or $config.upstreamUrl -ne $origin -or $config.installationId -ne $installationId -or $config.panelPort -ne $panelPort -or $config.syncIntervalMs -ne $interval*1000){throw (New-LexRadarProductionError 'final-config' 'A configuracao final nao corresponde a producao aprovada. A instalacao anterior sera preservada.')}
     if((Read-LexRadarProductionSecret (Join-Path $ConnectorHome 'secrets\admin-token.dat')) -cne $adminToken -or (Read-LexRadarProductionSecret (Join-Path $ConnectorHome 'secrets\bridge-token.dat')) -cne $bridgeToken){throw (New-LexRadarProductionError 'final-credential' 'As credenciais finais nao foram confirmadas. A instalacao anterior sera preservada.')}
     Test-LexRadarProductionConnection $adminToken
     $journal.status='success';$journal | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $journalFile -Encoding UTF8
-    [pscustomobject]@{status='success';backupDirectory=$(if($oldMoved){$backup}else{$null});account=$context.Account;activationUsed=$activationUsed;installedVersion='1.0.0-beta.7';upstreamUrl=$origin;connectionVerified=$true;bridgeRemoteVerified=$false;launcherPath=(Join-Path $ConnectorHome 'scripts\Start-LexRadarConnector.ps1')}
+    [pscustomobject]@{status='success';backupDirectory=$(if($oldMoved){$backup}else{$null});account=$context.Account;activationUsed=$activationUsed;reusedActivation=$reuse;installedVersion='1.0.0-beta.8';upstreamUrl=$origin;connectionVerified=$true;bridgeRemoteVerified=$false;launcherPath=(Join-Path $ConnectorHome 'scripts\Start-LexRadarConnector.ps1')}
   } catch {
     $safeCode='update-failed';$safeMessage='A atualizacao nao foi concluida. Seus arquivos foram preservados; solicite ajuda antes de tentar novamente.'
     if($_.Exception.Data['SafeMessage']){$safeMessage=[string]$_.Exception.Data['SafeMessage'];$safeCode=[string]$_.Exception.Data['SafeCode']}

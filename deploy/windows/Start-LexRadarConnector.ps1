@@ -13,7 +13,10 @@ if ($Mode -eq 'Open') {
   $status = $null
   $openedAt=Get-Date
   try { $status = Invoke-RestMethod "$panelUrl/connector/status" -TimeoutSec 2 } catch {}
-  if (-not $status) {
+  # A proxy can outlive its supervisor after Windows closes a background
+  # process. A response from that orphan must not prevent recovery: only the
+  # verified worker record proves that somebody is already reconnecting.
+  if ((-not $status -or -not $status.ready) -and -not (Get-ConnectorWorkerProcess)) {
     $workerArguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" -Mode Worker"
     Start-Process powershell.exe -ArgumentList $workerArguments -WindowStyle Hidden
   }

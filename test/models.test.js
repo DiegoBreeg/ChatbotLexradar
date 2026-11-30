@@ -32,8 +32,8 @@ test('model snapshots preserve campaign and jobs after editing or deleting origi
     const model = c.service.saveModel({ name: 'Dados', type: 'infraction', template: '{{nome}} placa {{placa}} em {{data_infracao}}' });
     const preview = c.service.previewMessage(lead.id, '', '', model.id);
     const campaign = c.service.createCampaign({ modelId: model.id, instanceIds: [c.store.state.instances[0].id] });
-    c.service.saveModel({ template: 'Novo texto' }, model.id);
     c.service.activateCampaign(campaign.id, [lead.id]);
+    c.service.saveModel({ template: 'Novo texto' }, model.id);
     assert.equal(c.store.state.jobs[0].message, preview.message);
     c.service.deleteModel(model.id);
     assert.equal(campaign.template, model.template);

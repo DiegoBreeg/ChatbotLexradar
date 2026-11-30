@@ -150,10 +150,14 @@ export class TeamAccessService {
   }
 
   authenticate(token) {
+    return this.session(token)?.principal || null;
+  }
+
+  session(token) {
     if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     const session = this.store.state.teamSessions.find((item) => item.tokenHash === digest(token) && item.expiresAt > this.now());
     const user = session && this.store.state.teamUsers.find((item) => item.id === session.userId);
-    return user ? publicUser(user) : null;
+    return user ? { principal: publicUser(user), expiresAt: new Date(session.expiresAt).toISOString() } : null;
   }
 
   logout(token) {

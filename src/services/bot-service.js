@@ -87,6 +87,7 @@ export class BotService {
     this.instanceDeletes = new Map();
     this.instanceRefresh = null;
     this.instanceRefreshAt = 0;
+    this.pendingReviewSecret = crypto.randomBytes(32);
     this.store.state.settings ||= { companyName: '' };
     let recovered = false;
     for (const job of this.store.state.jobs) if (job.status === 'sending') { job.status = 'unknown'; job.error = 'Envio interrompido; confira no WhatsApp antes de repetir.'; recovered = true; }
@@ -437,7 +438,7 @@ export class BotService {
     finally { this.instanceRefresh = null; }
   }
 
-  createCampaign(input) {
+  prepareCampaign(input) {
     const model = input?.modelId ? this.getModel(input.modelId) : null;
     if (model && input.modelVersion !== undefined && input.modelVersion !== model.version) throw Object.assign(new Error('O modelo foi alterado. Atualize a pagina e gere uma nova previa.'), { status: 409 });
     const messageProfile = model ? 'model' : (input?.messageProfile || 'custom');
@@ -453,7 +454,7 @@ export class BotService {
     const minDelayMs = Math.max(1000, Number(input?.minDelayMs) || 30000);
     const maxDelayMs = Math.max(minDelayMs, Number(input?.maxDelayMs) || 90000);
     if (maxDelayMs > 86400000) throw new Error('Delay maximo excede 24 horas.');
-    const instanceIds = Array.isArray(input?.instanceIds) ? input.instanceIds : [];
+    const instanceIds = [...new Set(Array.isArray(input?.instanceIds) ? input.instanceIds : [])];
     if (!instanceIds.length) throw new Error('Selecione ao menos uma instancia.');
     if (instanceIds.some((value) => !this.store.state.instances.some((instance) => instance.id === value && !instance.deletedAt))) throw new Error('Instancia desconhecida.');
     if (instanceIds.some(value => (this.store.state.instances.find(instance => instance.id === value).role || 'dispatch') !== 'dispatch')) throw new Error('Linhas de atendimento e suporte nao participam de campanhas.');
@@ -468,23 +469,170 @@ export class BotService {
     const failoverMode = input?.failoverMode || 'manual';
     if (!['manual', 'automatic'].includes(failoverMode)) throw new Error('Modo de failover invalido.');
     const deliverySchedule = normalizeDeliverySchedule(input?.deliverySchedule || { enabled: false });
-    const campaign = {
-      id: id(), name: clean(input.name, 120) || 'Campanha sem nome', template, minDelayMs, maxDelayMs,
+    return {
+      name: clean(input.name, 120) || 'Campanha sem nome', template, minDelayMs, maxDelayMs,
       messageProfile, senderName, continuationTemplate,
-      companyName: this.settings().companyName, routingMode, routingCursor: 0,
+      companyName: this.settings().companyName, routingMode,
       ...(model ? { modelId: model.id, modelName: model.name, modelVersion: model.version, modelType: model.type } : {}),
       instanceIds, primaryInstanceId, fallbackInstanceIds, failoverMode,
-      deliverySchedule,
+      deliverySchedule
+    };
+  }
+
+  createCampaign(input) {
+    const campaign = {
+      id: id(), ...this.prepareCampaign(input), configurationVersion: 1, routingCursor: 0,
       status: 'draft', runtimeStatus: 'ready', createdAt: nowIso(), nextDispatchAt: ''
     };
     this.store.update((state) => { state.campaigns.push(campaign); audit(state, 'campaign.created', { campaignId: campaign.id }); });
     return campaign;
   }
 
-  activateCampaign(campaignId, leadIds) {
+  updateCampaignDraft(campaignId, input = {}) {
+    const campaign = this.store.state.campaigns.find(item => item.id === campaignId);
+    if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (campaign.status !== 'draft' || this.store.state.jobs.some(job => job.campaignId === campaignId)) {
+      throw Object.assign(new Error('Somente um rascunho sem mensagens preparadas pode ser atualizado. As mensagens da fila preservam o texto revisado.'), { status: 409 });
+    }
+    const version = campaign.configurationVersion || 1;
+    if (input.expectedConfigurationVersion !== version) throw Object.assign(new Error('Este rascunho foi alterado. Atualize a pagina antes de revisar.'), { status: 409 });
+    const configuration = this.prepareCampaign(input);
+    this.store.update(state => {
+      // Explicit review replaces only an unused draft, never an existing queue.
+      for (const field of ['modelId', 'modelName', 'modelVersion', 'modelType']) delete campaign[field];
+      Object.assign(campaign, configuration, {
+        configurationVersion: version + 1, routingCursor: 0, runtimeStatus: 'ready', nextDispatchAt: '', updatedAt: this.clock().toISOString()
+      });
+      audit(state, 'campaign.draft-updated', { campaignId, configurationVersion: campaign.configurationVersion });
+    });
+    return { ...campaign };
+  }
+
+  preparePendingCampaignReview(campaignId, input = {}) {
     const state = this.store.state;
     const campaign = state.campaigns.find(item => item.id === campaignId);
     if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (campaign.status !== 'paused') throw Object.assign(new Error('Pause a campanha antes de revisar as mensagens pendentes.'), { status: 409 });
+    const version = campaign.configurationVersion || 1;
+    if (input.expectedConfigurationVersion !== version) throw Object.assign(new Error('A campanha foi alterada. Atualize a pagina e gere uma nova revisao dos pendentes.'), { status: 409 });
+    const campaignJobs = state.jobs.filter(job => job.campaignId === campaignId);
+    if (campaignJobs.some(job => ['sending', 'unknown'].includes(job.status))) {
+      throw Object.assign(new Error('Esta campanha tem um envio em andamento ou sem confirmacao. Confira o resultado antes de revisar os pendentes.'), { status: 409 });
+    }
+    const queued = campaignJobs.filter(job => job.status === 'queued');
+    if (!queued.length) throw Object.assign(new Error('A campanha nao tem mensagens pendentes para revisar.'), { status: 409 });
+    if (queued.some(job => Number(job.attempts || 0) !== 0 || job.startedAt || job.sentAt || job.providerMessageId)) {
+      throw Object.assign(new Error('A revisao permite somente mensagens pendentes que nunca tiveram uma tentativa de envio.'), { status: 409 });
+    }
+    const configuration = this.prepareCampaign(input);
+    const suppressed = new Set(state.suppressedPhones);
+    const leadsById = new Map(state.leads.map(lead => [lead.id, lead]));
+    const queuedById = new Map(queued.map(job => [job.id, job]));
+    const updates = queued.map(job => {
+      const lead = leadsById.get(job.leadId);
+      if (!lead || lead.contactPermission !== 'approved' || !lead.phones.includes(job.phone) || suppressed.has(job.phone)) {
+        throw Object.assign(new Error('Um contato pendente perdeu a permissao ou teve seu telefone alterado. Confira os contatos antes de revisar a campanha.'), { status: 409 });
+      }
+      if (configuration.messageProfile === 'infraction_first_contact') assertInfractionLeadReady(lead);
+      if (configuration.messageProfile === 'model' && lead.type !== configuration.modelType) throw new Error('O tipo de um contato pendente nao corresponde ao modelo selecionado.');
+      const message = renderTemplate(configuration.template, lead, {
+        senderName: configuration.senderName, companyName: configuration.companyName, strict: configuration.messageProfile === 'model'
+      });
+      return { jobId: job.id, leadId: lead.id, message, leadSnapshot: snapshotLead(lead) };
+    });
+    const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex');
+    const oldTemplateHash = hash(campaign.template || '');
+    const newTemplateHash = hash(configuration.template);
+    const previous = Object.fromEntries(['modelId', 'modelName', 'modelVersion', 'minDelayMs', 'maxDelayMs', 'routingMode', 'instanceIds'].map(field => [field, campaign[field] ?? null]));
+    previous.templateHash = oldTemplateHash;
+    const changedMessages = updates.filter(update => queuedById.get(update.jobId).message !== update.message).length;
+    const historical = campaignJobs.filter(job => job.status !== 'queued');
+    const historicalCounts = {};
+    for (const job of historical) historicalCounts[job.status] = (historicalCounts[job.status] || 0) + 1;
+    const fingerprint = hash(JSON.stringify({
+      campaignId, version, campaign,
+      configuration,
+      jobs: campaignJobs.map(job => ({ id: job.id, status: job.status, attempts: job.attempts || 0, messageHash: hash(job.message || ''), phoneHash: hash(job.phone || '') })),
+      updates: updates.map(update => ({ jobId: update.jobId, leadId: update.leadId, messageHash: hash(update.message), leadSnapshot: update.leadSnapshot }))
+    }));
+    return {
+      campaign, configuration, updates, fingerprint, oldTemplateHash, newTemplateHash,
+      summary: {
+        campaignId, configurationVersion: version, pendingCount: queued.length, changedMessages,
+        unchangedMessages: queued.length - changedMessages, historicalCounts, previous,
+        next: { ...configuration, templateHash: newTemplateHash },
+        preview: { leadId: updates[0].leadId, message: updates[0].message, characterCount: updates[0].message.length }
+      }
+    };
+  }
+
+  pendingCampaignReviewToken(fingerprint, expiresAt) {
+    const signature = crypto.createHmac('sha256', this.pendingReviewSecret).update(`${expiresAt}:${fingerprint}`).digest('hex');
+    return `${expiresAt}.${signature}`;
+  }
+
+  previewPendingCampaign(campaignId, input = {}) {
+    const plan = this.preparePendingCampaignReview(campaignId, input);
+    const expiresAt = this.clock().getTime() + 5 * 60 * 1000;
+    return { ...plan.summary, reviewToken: this.pendingCampaignReviewToken(plan.fingerprint, expiresAt), expiresAt: new Date(expiresAt).toISOString() };
+  }
+
+  updatePendingCampaign(campaignId, input = {}) {
+    if (input.confirmed !== true) throw Object.assign(new Error('Confira a previa dos pendentes e confirme a revisao antes de aplicar.'), { status: 409 });
+    const token = String(input.reviewToken || '');
+    const expiry = Number(/^(\d{13})\.[a-f0-9]{64}$/.exec(token)?.[1]);
+    if (!expiry || expiry <= this.clock().getTime()) throw Object.assign(new Error('A previa da revisao expirou. Gere uma nova previa antes de aplicar.'), { status: 409 });
+    const plan = this.preparePendingCampaignReview(campaignId, input);
+    const expected = this.pendingCampaignReviewToken(plan.fingerprint, expiry);
+    if (token.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) {
+      throw Object.assign(new Error('Os pendentes ou a configuracao mudaram. Gere uma nova previa e confira antes de aplicar.'), { status: 409 });
+    }
+    const version = plan.summary.configurationVersion + 1;
+    const at = this.clock().toISOString();
+    this.store.update(state => {
+      for (const field of ['modelId', 'modelName', 'modelVersion', 'modelType']) delete plan.campaign[field];
+      Object.assign(plan.campaign, plan.configuration, {
+        configurationVersion: version, status: 'paused', runtimeStatus: 'ready', updatedAt: at, pendingReviewedAt: at
+      });
+      const jobsById = new Map(state.jobs.map(job => [job.id, job]));
+      for (const update of plan.updates) {
+        const job = jobsById.get(update.jobId);
+        Object.assign(job, {
+          message: update.message, messageProfile: plan.configuration.messageProfile, leadSnapshot: update.leadSnapshot,
+          configurationVersion: version, templateHash: plan.newTemplateHash, messageRevisedAt: at
+        });
+        for (const field of ['modelId', 'modelName', 'modelVersion', 'modelType']) {
+          delete job[field];
+          if (plan.configuration[field] !== undefined) job[field] = plan.configuration[field];
+        }
+      }
+      audit(state, 'campaign.pending-reviewed', {
+        campaignId, jobs: plan.updates.length, changedMessages: plan.summary.changedMessages,
+        previousConfigurationVersion: plan.summary.configurationVersion, configurationVersion: version,
+        previousModelId: plan.summary.previous.modelId, previousModelVersion: plan.summary.previous.modelVersion,
+        modelId: plan.configuration.modelId || null, modelVersion: plan.configuration.modelVersion || null,
+        previousTemplateHash: plan.oldTemplateHash, templateHash: plan.newTemplateHash
+      });
+    });
+    return {
+      ok: true, campaign: { ...plan.campaign }, updated: plan.updates.length, changedMessages: plan.summary.changedMessages,
+      historicalUntouched: Object.values(plan.summary.historicalCounts).reduce((total, count) => total + count, 0)
+    };
+  }
+
+  activateCampaign(campaignId, leadIds, expectedConfigurationVersion = undefined) {
+    const state = this.store.state;
+    const campaign = state.campaigns.find(item => item.id === campaignId);
+    if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (expectedConfigurationVersion !== undefined && expectedConfigurationVersion !== (campaign.configurationVersion || 1)) {
+      throw Object.assign(new Error('A configuracao da campanha foi alterada. Atualize a pagina e confira o texto, as linhas e os intervalos antes de ativar.'), { status: 409 });
+    }
+    if (campaign.status === 'draft' && campaign.modelId) {
+      const model = state.messageModels.find(item => item.id === campaign.modelId);
+      if (!model || model.version !== campaign.modelVersion || model.template !== campaign.template || model.type !== campaign.modelType) {
+        throw Object.assign(new Error('O modelo deste rascunho foi alterado ou excluido. Atualize o rascunho com a configuracao revisada antes de ativar.'), { status: 409 });
+      }
+    }
     if (campaign.instanceIds.some(instanceId => !state.instances.some(instance => instance.id === instanceId && !instance.deletedAt))) throw new Error('A campanha utiliza uma linha excluída. Prepare uma nova campanha com linhas disponíveis.');
     if (!Array.isArray(leadIds) || !leadIds.length) throw new Error('Selecione ao menos um lead.');
     const selected = new Set(leadIds);
@@ -541,14 +689,25 @@ export class BotService {
     return result;
   }
 
-  resumeCampaign(campaignId) {
+  resumeCampaign(campaignId, expectedConfigurationVersion = undefined, acknowledgeFrozenModel = false) {
     let result;
     this.store.update(state => {
       const campaign = state.campaigns.find(item => item.id === campaignId);
       if (!campaign) throw new Error('Campanha nao encontrada.');
       if (campaign.status !== 'paused') throw Object.assign(new Error('Somente uma campanha pausada pode ser retomada.'), { status: 409 });
+      if (expectedConfigurationVersion !== undefined && expectedConfigurationVersion !== (campaign.configurationVersion || 1)) {
+        throw Object.assign(new Error('A configuracao da campanha foi alterada. Atualize a pagina e confira os pendentes antes de retomar.'), { status: 409 });
+      }
       const queued = state.jobs.filter(job => job.campaignId === campaignId && job.status === 'queued').length;
       if (!queued) throw Object.assign(new Error('Esta campanha nao possui mensagens pendentes para retomar.'), { status: 409 });
+      if (campaign.modelId) {
+        const model = state.messageModels.find(item => item.id === campaign.modelId);
+        const staleModel = !model || model.version !== campaign.modelVersion || model.template !== campaign.template || model.type !== campaign.modelType;
+        if (staleModel && acknowledgeFrozenModel !== true) {
+          throw Object.assign(new Error('Os pendentes usam uma versao anterior do modelo. Revise os pendentes com o texto atual antes de retomar, ou confirme explicitamente o texto antigo congelado.'), { status: 409 });
+        }
+        if (staleModel) audit(state, 'campaign.frozen-model-acknowledged', { campaignId, modelId: campaign.modelId, modelVersion: campaign.modelVersion, configurationVersion: campaign.configurationVersion || 1 });
+      }
       campaign.status = 'active'; campaign.runtimeStatus = 'ready'; campaign.resumedAt = this.clock().toISOString();
       audit(state, 'campaign.resumed', { campaignId, queued });
       result = { campaign: { ...campaign }, queued };
@@ -579,6 +738,7 @@ export class BotService {
       }
       campaign.runtimeStatus = 'ready';
       campaign.routingUpdatedAt = nowIso();
+      campaign.configurationVersion = (campaign.configurationVersion || 1) + 1;
       audit(state, 'campaign.routing-configured', { campaignId, failoverMode, primaryInstanceId, fallbackCount: fallbackInstanceIds.length });
       result = { ...campaign };
     });
@@ -669,6 +829,10 @@ export class BotService {
         due.senderPhone = clean(instance.phoneNumber, 30); due.leadSnapshot ||= snapshotLead(lead);
         due.attempts += 1; due.startedAt = current.toISOString();
         instance.sentToday += 1;
+        // An uncertain result can already have reached WhatsApp. Reserve the
+        // next turn durably as well, so a timeout or restart cannot pin the
+        // following lead to the same line.
+        if (route.nextCursor !== undefined) campaign.routingCursor = route.nextCursor;
         instance.nextDispatchAt = campaign.nextDispatchAt = new Date(current.getTime() + delay).toISOString();
       });
       let response; let failure;
@@ -686,7 +850,6 @@ export class BotService {
         if (!failure) {
           job.status = 'sent'; job.sentAt = completedAt.toISOString(); job.providerMessageId = clean(response?.key?.id || response?.messageId, 200);
           activeLine.lastUsedAt = completedAt.toISOString();
-          if (route.nextCursor !== undefined) activeCampaign.routingCursor = route.nextCursor;
           audit(state, 'message.sent', { jobId: job.id, campaignId: activeCampaign.id, instance: activeLine.name });
           if (usedFallback) audit(state, 'campaign.failover-used', { campaignId: activeCampaign.id, instance: activeLine.name });
         } else {
