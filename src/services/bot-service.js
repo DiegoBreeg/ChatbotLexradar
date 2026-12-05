@@ -620,10 +620,93 @@ export class BotService {
     };
   }
 
+  campaignResendCandidates(campaignId) {
+    const state = this.store.state;
+    const campaign = state.campaigns.find(item => item.id === campaignId);
+    if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (!['paused', 'completed'].includes(campaign.status)) throw Object.assign(new Error('Pause a campanha antes de preparar um reenvio.'), { status: 409 });
+    const jobs = state.jobs.filter(job => job.campaignId === campaignId);
+    if (jobs.some(job => ['sending', 'unknown'].includes(job.status))) throw Object.assign(new Error('Confira os envios em andamento ou sem confirmacao antes de preparar um reenvio.'), { status: 409 });
+    const leads = new Map(state.leads.map(lead => [lead.id, lead]));
+    const recipients = jobs.filter(job => ['sent', 'failed'].includes(job.status)).map(job => {
+      const lead = leads.get(job.leadId);
+      let reason = '';
+      if (!lead || lead.contactPermission !== 'approved') reason = 'Contato sem permissao de envio.';
+      else if (!lead.phones.includes(job.phone)) reason = 'O telefone original foi alterado.';
+      else if (state.suppressedPhones.includes(job.phone)) reason = 'Contato bloqueado para envios.';
+      else if (state.jobs.some(other => other.sourceJobId === job.id && ['queued', 'sending', 'unknown'].includes(other.status))) reason = 'Ja existe um reenvio pendente para este contato.';
+      return { jobId: job.id, name: lead?.name || job.leadSnapshot?.name || 'Contato indisponivel', phone: maskPhone(job.phone), status: job.status, eligible: !reason, reason };
+    });
+    return { campaignId, configurationVersion: campaign.configurationVersion || 1, recipients, pendingExcluded: jobs.filter(job => job.status === 'queued').length };
+  }
+
+  prepareCampaignResend(campaignId, input = {}) {
+    const candidates = this.campaignResendCandidates(campaignId);
+    if (input.expectedConfigurationVersion !== candidates.configurationVersion) throw Object.assign(new Error('A campanha mudou. Atualize a pagina e confira o reenvio novamente.'), { status: 409 });
+    if (!Array.isArray(input.sourceJobIds) || !input.sourceJobIds.length || input.sourceJobIds.length > 1000 || new Set(input.sourceJobIds).size !== input.sourceJobIds.length) throw new Error('Selecione de 1 a 1000 destinatarios distintos para o reenvio.');
+    if (!input.modelId || !Number.isInteger(input.modelVersion)) throw new Error('Escolha a versao atual de um modelo salvo para o reenvio.');
+    const configuration = this.prepareCampaign(input);
+    if (!configuration.senderName) throw new Error('Informe o nome do atendente.');
+    if (configuration.routingMode === 'round_robin' && configuration.instanceIds.length < 2) throw new Error('O rodizio exige pelo menos duas linhas.');
+    const state = this.store.state, hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    const campaign = state.campaigns.find(item => item.id === campaignId);
+    const selected = new Set(input.sourceJobIds), eligible = new Map(candidates.recipients.map(item => [item.jobId, item]));
+    for (const jobId of selected) if (!eligible.get(jobId)?.eligible) throw Object.assign(new Error(eligible.get(jobId)?.reason || 'O destinatario nao pertence aos envios processados desta campanha.'), { status: 409 });
+    const phones = new Set();
+    const jobs = state.jobs.filter(job => selected.has(job.id)).map(job => {
+      const lead = state.leads.find(item => item.id === job.leadId);
+      if (lead.type !== configuration.modelType) throw new Error('O tipo do contato nao corresponde ao modelo selecionado.');
+      if (phones.has(job.phone)) throw new Error('Selecione apenas um envio original por telefone.');
+      phones.add(job.phone);
+      const message = renderTemplate(configuration.template, lead, { senderName: configuration.senderName, companyName: configuration.companyName, strict: true });
+      if (job.status === 'sent' && message === job.message) throw Object.assign(new Error('A mensagem de um contato ja enviado continua igual. Escolha o modelo corrigido ou desmarque esse contato.'), { status: 409 });
+      if (state.jobs.some(other => other.sourceJobId === job.id && other.message === message && ['queued', 'sending', 'unknown', 'sent'].includes(other.status))) throw Object.assign(new Error('Esta mensagem corrigida ja foi preparada ou enviada para um dos contatos.'), { status: 409 });
+      return { sourceJobId: job.id, leadId: lead.id, leadSnapshot: snapshotLead(lead), phone: job.phone, message, sourceStatus: job.status, sourceMessageHash: hash(job.message) };
+    });
+    const lines = state.instances.filter(line => configuration.instanceIds.includes(line.id)).map(line => Object.fromEntries(['id', 'name', 'role', 'enabled', 'operationalMode', 'deletedAt'].map(field => [field, line[field] ?? null])));
+    if (lines.some(line => line.enabled === false || line.operationalMode === 'paused')) throw new Error('Escolha somente linhas habilitadas para o reenvio.');
+    const fingerprint = hash({ purpose: 'campaign-resend', campaign, configuration, jobs, lines });
+    return { configuration, jobs, fingerprint, summary: { campaignId, count: jobs.length, pendingExcluded: candidates.pendingExcluded, next: configuration, recipients: jobs.map(job => ({ jobId: job.sourceJobId, name: job.leadSnapshot.name, phone: maskPhone(job.phone), status: job.sourceStatus, message: job.message })) } };
+  }
+
+  previewCampaignResend(campaignId, input = {}) {
+    const plan = this.prepareCampaignResend(campaignId, input);
+    const expiresAt = this.clock().getTime() + 5 * 60 * 1000;
+    return { ...plan.summary, expiresAt: new Date(expiresAt).toISOString(), reviewToken: this.pendingCampaignReviewToken(plan.fingerprint, expiresAt) };
+  }
+
+  createCampaignResend(campaignId, input = {}) {
+    const conflict = message => Object.assign(new Error(message), { status: 409 });
+    if (input.confirmed !== true) throw conflict('Confira os destinatarios e a mensagem antes de confirmar o reenvio.');
+    const token = String(input.reviewToken || '');
+    const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    const { reviewToken, confirmed, ...request } = input;
+    const tokenHash = hash(token), requestHash = hash({ campaignId, request });
+    const existing = this.store.state.campaigns.find(item => item.resendReviewHash === tokenHash);
+    if (existing) {
+      if (existing.resendRequestHash !== requestHash) throw conflict('A confirmacao nao corresponde a previa original.');
+      return { ok: true, campaign: { ...existing }, created: this.store.state.jobs.filter(job => job.campaignId === existing.id).length, alreadyCreated: true };
+    }
+    const expiry = Number(/^(\d{13})\.[a-f0-9]{64}$/.exec(token)?.[1]);
+    if (!expiry || expiry <= this.clock().getTime()) throw conflict('A previa expirou. Confira o reenvio novamente.');
+    const plan = this.prepareCampaignResend(campaignId, input);
+    const expected = this.pendingCampaignReviewToken(plan.fingerprint, expiry);
+    if (token.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) throw conflict('Os contatos, o modelo ou a configuracao mudaram. Confira o reenvio novamente.');
+    const at = this.clock().toISOString();
+    const campaign = { id: id(), ...plan.configuration, sourceCampaignId: campaignId, resendReviewHash: tokenHash, resendRequestHash: requestHash, configurationVersion: 1, routingCursor: 0, status: 'paused', runtimeStatus: 'ready', createdAt: at, nextDispatchAt: '' };
+    const jobs = plan.jobs.map(job => ({ id: id(), idempotencyKey: `${campaign.id}:${job.leadId}:${job.phone}`, campaignId: campaign.id, sourceJobId: job.sourceJobId, leadId: job.leadId, leadSnapshot: job.leadSnapshot, phone: job.phone, message: job.message, messageProfile: 'model', modelId: campaign.modelId, modelVersion: campaign.modelVersion, configurationVersion: 1, status: 'queued', attempts: 0, createdAt: at, availableAt: at }));
+    this.store.update(state => {
+      state.campaigns.push(campaign); state.jobs.push(...jobs);
+      audit(state, 'campaign.resend-prepared', { campaignId: campaign.id, sourceCampaignId: campaignId, jobs: jobs.length, modelId: campaign.modelId, modelVersion: campaign.modelVersion });
+    });
+    return { ok: true, campaign: { ...campaign }, created: jobs.length, alreadyCreated: false };
+  }
+
   activateCampaign(campaignId, leadIds, expectedConfigurationVersion = undefined) {
     const state = this.store.state;
     const campaign = state.campaigns.find(item => item.id === campaignId);
     if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (campaign.sourceCampaignId) throw Object.assign(new Error('O reenvio ja tem destinatarios conferidos. Use Iniciar reenvio, sem adicionar outros contatos.'), { status: 409 });
     if (expectedConfigurationVersion !== undefined && expectedConfigurationVersion !== (campaign.configurationVersion || 1)) {
       throw Object.assign(new Error('A configuracao da campanha foi alterada. Atualize a pagina e confira o texto, as linhas e os intervalos antes de ativar.'), { status: 409 });
     }

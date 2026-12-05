@@ -1,6 +1,6 @@
 # Bot WhatsApp do LexRadar
 
-Versão consolidada: [notas de 30/11/2026](docs/RELEASE-NOTES-2026-11-30.md). Uso: [guia do painel](docs/GUIA-PAINEL-EXPANSAO.md). Conferência: [roteiro de homologação](docs/ROTEIRO-HOMOLOGACAO-E-ENTREGA.md). Infraestrutura: [operação](docs/OPERACAO-PRODUCAO.md) e [backup e restauração](docs/BACKUP-RESTORE.md).
+Versão consolidada: [notas de 05/12/2026](docs/RELEASE-NOTES-2026-12-05.md). Uso: [guia do painel](docs/GUIA-PAINEL-EXPANSAO.md).
 
 Fundacao do modulo complementar ao LexRadar 1.7.0. O projeto mantem o aplicativo final intacto e separa duas responsabilidades:
 

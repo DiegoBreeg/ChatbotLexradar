@@ -245,6 +245,12 @@ export function createHandler({ service, config, activation, attendance, team, m
       match = url.pathname.match(/^\/api\/instances\/([^/]+)\/primary$/);
       if (req.method === 'POST' && match) return sendJson(res, 200, service.setPrimaryInstance(match[1]));
       if (req.method === 'POST' && url.pathname === '/api/campaigns') { const { json } = await readBody(req); return sendJson(res, 201, service.createCampaign(json)); }
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/resend\/recipients$/);
+      if (req.method === 'GET' && match) return sendJson(res, 200, service.campaignResendCandidates(decodeURIComponent(match[1])));
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/resend\/preview$/);
+      if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.previewCampaignResend(decodeURIComponent(match[1]), json)); }
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/resend$/);
+      if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 201, service.createCampaignResend(decodeURIComponent(match[1]), json)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)$/);
       if (req.method === 'PUT' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.updateCampaignDraft(decodeURIComponent(match[1]), json)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/pending\/preview$/);

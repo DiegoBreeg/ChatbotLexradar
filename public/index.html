@@ -177,6 +177,25 @@
     <p id="pendingCampaignNotice" class="page-status" role="status"></p>
   </section>
 
+  <section class="card area-hidden hidden" data-area="remittances" data-admin-only="true" id="campaignResend">
+    <h2>Reenviar com mensagem corrigida</h2>
+    <p class="muted">Escolha quem receberá novamente. Os contatos ainda na fila original ficam de fora. Confira a mensagem de cada destinatário antes de criar o reenvio.</p>
+    <div id="resendContext" role="status"></div>
+    <div class="grid spacer">
+      <label>Modelo salvo atual<select id="resendModel"></select></label>
+      <label>Nome do atendente<input id="resendSender" maxlength="80"></label>
+      <label>Linhas que enviarão<select id="resendLines" multiple size="3"></select></label>
+      <label>Distribuição<select id="resendRouting"><option value="round_robin">Rodízio entre linhas</option><option value="primary">Linha principal (primeira selecionada)</option></select></label>
+      <label>Intervalo mínimo (segundos)<input id="resendMinimum" type="number" min="1" max="86400"></label>
+      <label>Intervalo máximo (segundos)<input id="resendMaximum" type="number" min="1" max="86400"></label>
+    </div>
+    <label class="spacer"><input id="resendKeepSchedule" type="checkbox"> Respeitar os dias e horários da campanha original</label><p id="resendSchedule" class="muted"></p>
+    <h3>Destinatários do reenvio</h3><div id="resendRecipients" style="display:grid;gap:10px"></div>
+    <div class="toolbar spacer"><button id="previewResend" type="button">Conferir reenvio</button><button id="cancelResend" class="secondary" type="button">Cancelar</button></div>
+    <div id="resendPreview" class="hidden"><h3>Mensagens que serão enviadas</h3><div id="resendMessages"></div><button id="confirmResend" type="button">Criar reenvio pausado</button></div>
+    <p id="resendNotice" class="page-status" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="card area-hidden" data-area="remittances" data-admin-only="true">
     <h2>Campanhas e roteamento</h2>
     <p class="muted">A ativação cria a fila somente para os leads selecionados e aprovados.</p>
@@ -244,6 +263,7 @@
   let temperatureGeneration = 0;
   let retentionPlan = null;
   let pendingCampaignReview = null;
+  let resendSession=null,resendReview=null,resendGeneration=0,resendSaving=false;
   let pendingCampaignGeneration = 0;
   let pendingCampaignSaving = false;
   let retentionGeneration = 0;
@@ -374,7 +394,7 @@
   $('#closeRemittanceDetail').onclick=()=>{expansionGenerations.detail++;currentRemittanceId='';$('#remittanceDetail').classList.add('hidden');};
   async function openRecipient(row){if(!row?.conversationId)throw new Error('A conversa deste envio ainda não está disponível.');showArea('attendance',false);await loadAttendance();if(activeConversation?.id!==row.conversationId)await openConversation(row.conversationId);}
   for(const id of ['expansionLeads','remittanceRecipients'])$('#'+id).onclick=event=>{const button=event.target.closest('button[data-open-recipient]');if(!button)return;const rows=button.dataset.recipientList==='detail'?remittanceRecipientRows:expansionLeadRows;openRecipient(rows[Number(button.dataset.openRecipient)]).catch(e=>notice(e.message,'error'));};
-  function clearExpansionSession(){clearPendingCampaignReview();for(const key of Object.keys(expansionGenerations))expansionGenerations[key]++;temperatureGeneration++;temperatureConfig=null;temperatureDraft={enabled:false,rules:[]};temperatureDirty=false;$('#temperatureControls').disabled=true;$('#temperatureRules').innerHTML='';$('#temperatureEnabled').checked=false;resetRetentionPreview();$('#retentionFrom').value='';$('#retentionTo').value='';expansionLeadRows=[];remittanceRecipientRows=[];currentRemittanceId='';for(const id of ['dashboardMetrics','responseChart','temperatureDistribution','remittancesMetrics','remittanceList','remittanceContext','remittanceRecipients','expansionLeadsMetrics','expansionLeads'])$('#'+id).innerHTML='';$('#remittanceDetail').classList.add('hidden');}
+  function clearExpansionSession(){clearResend();clearPendingCampaignReview();for(const key of Object.keys(expansionGenerations))expansionGenerations[key]++;temperatureGeneration++;temperatureConfig=null;temperatureDraft={enabled:false,rules:[]};temperatureDirty=false;$('#temperatureControls').disabled=true;$('#temperatureRules').innerHTML='';$('#temperatureEnabled').checked=false;resetRetentionPreview();$('#retentionFrom').value='';$('#retentionTo').value='';expansionLeadRows=[];remittanceRecipientRows=[];currentRemittanceId='';for(const id of ['dashboardMetrics','responseChart','temperatureDistribution','remittancesMetrics','remittanceList','remittanceContext','remittanceRecipients','expansionLeadsMetrics','expansionLeads'])$('#'+id).innerHTML='';$('#remittanceDetail').classList.add('hidden');}
   const temperatureFields=[['type','Tipo do contato'],['classification','Classificação recebida do LexRadar'],['infractionCode','Código da infração'],['processType','Tipo de processo'],['sourceFile','Arquivo de origem']];
   const temperatureOperators=[['equals','É igual a'],['contains','Contém'],['startsWith','Começa com']];
   const optionsHtml=(items,value)=>items.map(([key,label])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(label)}</option>`).join('');
@@ -649,13 +669,13 @@
     $('#campaigns').innerHTML=campaigns.length?`<div class="table-wrap"><table><thead><tr><th>Campanha e mensagem salva</th><th>Estado</th><th>Linhas e intervalo salvos</th><th>Execução</th><th>Ação</th></tr></thead><tbody>${campaigns.map(c=>{
       const primary=instances.find(i=>i.id===(c.primaryInstanceId||(c.instanceIds||[])[0]));
       const stale=campaignModelChanged(c),lineNames=(c.instanceIds||[]).map(id=>{const line=instances.find(item=>item.id===id);return line?.label||line?.name||'Linha indisponível';});
-      return `<tr><td><strong>${esc(c.name)}</strong><br><span class="muted">${esc(c.senderName||'sem atendente')} · ${esc(c.modelName||'Texto personalizado')} ${c.modelVersion?'v'+Number(c.modelVersion):''}</span>${stale?'<p class="bad">O modelo salvo mudou depois desta remessa. Revise a mensagem antes de enviar.</p>':''}<details><summary>Ver texto desta remessa</summary><div class="preview">${esc(c.template||'')}</div></details></td><td>${esc(remittanceStatusLabel(c.status))}</td><td>${c.routingMode==='round_robin'?'Rodízio: '+lineNames.length+' linha(s)':'Principal: '+esc(primary?.label||primary?.name||'não definida')}<br>${esc(lineNames.join(', '))}<br><strong>${Number(c.minDelayMs)/1000}–${Number(c.maxDelayMs)/1000} segundos</strong><br><span class="muted">Failover: ${c.failoverMode==='automatic'?'automático':'manual'}. ${c.deliverySchedule?.enabled?esc(c.deliverySchedule.start)+'–'+esc(c.deliverySchedule.end):'Sem restrição de horário'}</span></td><td>${esc(c.runtimeStatus||'ready')}</td><td>${c.status==='draft'?`<button class="secondary" data-campaign-action="update-draft" data-id="${esc(c.id)}">Atualizar rascunho com a configuração acima</button><button data-campaign-action="activate" data-id="${esc(c.id)}" ${stale?'disabled':''}>Ativar com selecionados</button>`:c.status==='active'?`<button class="warn" data-campaign-action="pause" data-id="${esc(c.id)}">Pausar</button>`:c.status==='paused'?`<button class="secondary" data-campaign-action="review-pending" data-id="${esc(c.id)}">Revisar pendentes com a configuração acima</button><button data-campaign-action="resume" data-id="${esc(c.id)}" ${stale?'disabled':''}>Retomar fila revisada</button>`:'—'}</td></tr>`}).join('')}</tbody></table></div>`:'Nenhuma campanha criada.';
+      return `<tr><td><strong>${esc(c.name)}</strong><br><span class="muted">${esc(c.senderName||'sem atendente')} · ${esc(c.modelName||'Texto personalizado')} ${c.modelVersion?'v'+Number(c.modelVersion):''}</span>${stale?'<p class="bad">O modelo salvo mudou depois desta remessa. Revise a mensagem antes de enviar.</p>':''}<details><summary>Ver texto desta remessa</summary><div class="preview">${esc(c.template||'')}</div></details></td><td>${esc(remittanceStatusLabel(c.status))}</td><td>${c.routingMode==='round_robin'?'Rodízio: '+lineNames.length+' linha(s)':'Principal: '+esc(primary?.label||primary?.name||'não definida')}<br>${esc(lineNames.join(', '))}<br><strong>${Number(c.minDelayMs)/1000}–${Number(c.maxDelayMs)/1000} segundos</strong><br><span class="muted">Failover: ${c.failoverMode==='automatic'?'automático':'manual'}. ${c.deliverySchedule?.enabled?esc(c.deliverySchedule.start)+'–'+esc(c.deliverySchedule.end):'Sem restrição de horário'}</span></td><td>${esc(c.runtimeStatus||'ready')}</td><td>${c.status==='draft'?`<button class="secondary" data-campaign-action="update-draft" data-id="${esc(c.id)}">Atualizar rascunho com a configuração acima</button><button data-campaign-action="activate" data-id="${esc(c.id)}" ${stale?'disabled':''}>Ativar com selecionados</button>`:c.status==='active'?`<button class="warn" data-campaign-action="pause" data-id="${esc(c.id)}">Pausar</button>`:c.status==='paused'?`<button class="secondary" data-campaign-action="review-pending" data-id="${esc(c.id)}">Revisar pendentes com a configuração acima</button><button data-campaign-action="resume" data-id="${esc(c.id)}" ${stale?'disabled':''}>${c.sourceCampaignId?'Iniciar reenvio':'Retomar fila revisada'}</button>`:'—'}${['paused','completed'].includes(c.status)?`<button class="secondary" data-campaign-action="resend" data-id="${esc(c.id)}">Reenviar com mensagem corrigida</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:'Nenhuma campanha criada.';
   }
   function campaignModelChanged(campaign){if(!campaign.modelId)return false;const model=models.find(item=>item.id===campaign.modelId);return !model||model.version!==campaign.modelVersion||model.template!==campaign.template;}
   function campaignRouteIds(){const primary=$('#primaryInstance').value,all=$('#routingMode').value==='round_robin'&&$('#campaignAllLines').checked;return [...new Set([primary,...(all?(state?.instances||[]).filter(line=>!line.deletedAt&&(line.role||'dispatch')==='dispatch'&&line.enabled!==false&&line.operationalMode!=='paused').map(line=>line.id):[...$('#fallbackInstances').selectedOptions].map(option=>option.value))].filter(Boolean))];}
   function renderCampaignRouteSummary(){const all=$('#routingMode').value==='round_robin'&&$('#campaignAllLines').checked,ids=campaignRouteIds(),lines=state?.instances||[];if(pendingCampaignReview&&JSON.stringify(pendingCampaignReview.input.instanceIds)!==JSON.stringify(ids))clearPendingCampaignReview();$('#fallbackInstances').disabled=all;$('#selectCampaignLines').disabled=all;$('#campaignAllLines').disabled=$('#routingMode').value!=='round_robin';if(all)for(const option of $('#fallbackInstances').options||$('#fallbackInstances').children||[])option.selected=option.value!==$('#primaryInstance').value&&ids.includes(option.value);$('#campaignRouteSummary').textContent=($('#routingMode').value==='round_robin'?'Rodízio configurado com ':'Linhas configuradas: ')+ids.length+' linha(s): '+ids.map(id=>{const line=lines.find(item=>item.id===id);return line?.label||line?.name||'Linha indisponível';}).join(', ')+'. Confira o intervalo abaixo antes de criar ou revisar a remessa.';}
   function campaignInput(){const primaryInstanceId=$('#primaryInstance').value;if(!primaryInstanceId)throw new Error('Selecione a linha principal.');const instanceIds=campaignRouteIds(),routingMode=$('#routingMode').value;if(routingMode==='round_robin'&&instanceIds.length<2)throw new Error('O rodízio precisa de pelo menos duas linhas. Inclua as outras linhas ou escolha Linha principal.');const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');const minimum=Number($('#minDelay').value),maximum=Number($('#maxDelay').value);if(!Number.isInteger(minimum)||!Number.isInteger(maximum)||minimum<1||maximum<minimum||maximum>86400)throw new Error('Informe intervalos inteiros entre 1 e 86400 segundos, com máximo maior ou igual ao mínimo.');const model=campaignModel();return {name:$('#campaignName').value.trim(),senderName,modelId:model.id,modelVersion:model.version,instanceIds,primaryInstanceId,fallbackInstanceIds:instanceIds.filter(id=>id!==primaryInstanceId),failoverMode:$('#failoverMode').value,routingMode,minDelayMs:minimum*1000,maxDelayMs:maximum*1000,deliverySchedule:{enabled:$('#scheduleEnabled').value==='true',timeZone:'America/Sao_Paulo',weekdays:[1,2,3,4,5],start:$('#scheduleStart').value,end:$('#scheduleEnd').value}};}
-  function campaignConfirmation(campaign){const lines=state?.instances||[];return `Modelo: ${campaign.modelName||'texto personalizado'}${campaign.modelVersion?' v'+campaign.modelVersion:''}.\nLinhas: ${(campaign.instanceIds||[]).map(id=>{const line=lines.find(item=>item.id===id);return line?.label||line?.name||'indisponível';}).join(', ')}.\nIntervalo: ${Number(campaign.minDelayMs)/1000} a ${Number(campaign.maxDelayMs)/1000} segundos.\nMensagem salva nesta remessa:\n${campaign.template||''}`;}
+  function campaignConfirmation(campaign){const lines=state?.instances||[];return `Modelo: ${campaign.modelName||'texto personalizado'}${campaign.modelVersion?' v'+campaign.modelVersion:''}.\nLinhas: ${(campaign.instanceIds||[]).map(id=>{const line=lines.find(item=>item.id===id);return line?.label||line?.name||'indisponível';}).join(', ')}.\nIntervalo: ${Number(campaign.minDelayMs)/1000} a ${Number(campaign.maxDelayMs)/1000} segundos.\nHorário: ${campaignScheduleDescription(campaign.deliverySchedule)}.\nMensagem salva nesta remessa:\n${campaign.template||''}`;}
   function clearPendingCampaignReview(){pendingCampaignGeneration++;pendingCampaignReview=null;$('#campaignPendingReview').classList.add('hidden');$('#pendingCampaignSummary').textContent='';$('#pendingCampaignMessage').textContent='';$('#pendingCampaignNotice').textContent='';$('#confirmPendingCampaign').disabled=false;}
 
   function render() { renderSummary(); renderInstances(); renderLeads(); renderCampaigns(); renderModels(); }
@@ -745,12 +765,12 @@
   $('#previewMessage').onclick=async()=>{const generation=++previewGeneration;try{const chosen=selected();if(selectedLeadIds.size!==1||chosen.length!==1)throw new Error('Selecione exatamente um lead desta página em Leads → Revisar contatos para a próxima remessa; depois volte aqui para gerar a prévia.');const senderName=$('#senderName').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');const result=await api('/api/messages/preview',{method:'POST',body:JSON.stringify({leadId:chosen[0].id,senderName,modelId:campaignModel().id,modelVersion:campaignModel().version})});if(generation!==previewGeneration)return;$('#messagePreview').textContent=result.message||result.preview||result.text||'';$('#messagePreview').className='preview';notice('Prévia gerada sem criar envios.','success')}catch(e){if(generation!==previewGeneration)return;$('#messagePreview').textContent=e.message;$('#messagePreview').className='preview bad';notice(e.message,'error')}};
   $('#createCampaign').onclick=async()=>{const button=$('#createCampaign');if(button.disabled||!canManage()||!expansionAllowed())return;try{const input=campaignInput();button.disabled=true;await api('/api/campaigns',{method:'POST',body:JSON.stringify(input)});await load('Campanha criada em rascunho. Confira a mensagem, as linhas e o intervalo salvos antes de ativar.');}catch(e){notice(e.message,'error');}finally{button.disabled=false;}};
   $('#campaigns').onclick=async(event)=>{
-    const button=event.target.closest('button[data-campaign-action]');if(!button||button.disabled||pendingCampaignSaving||!canManage()||!expansionAllowed())return;
+    const button=event.target.closest('button[data-campaign-action]');if(!button||button.disabled||pendingCampaignSaving||resendSaving||!canManage()||!expansionAllowed())return;
     const action=button.dataset.campaignAction,campaign=(state?.campaigns||[]).find(item=>item.id===button.dataset.id);
     try{
       if(!campaign)throw new Error('Atualize as remessas para conferir a configuração antes de continuar.');
       const expectedConfigurationVersion=campaign.configurationVersion||1;
-      if(action==='activate'){
+      if(action==='resend'){await openResend(campaign,button);}else if(action==='activate'){
         if(campaignModelChanged(campaign))throw new Error('O modelo foi alterado depois deste rascunho. Atualize o rascunho com a configuração acima antes de ativar.');
         const leadIds=[...selectedLeadIds];if(!leadIds.length)throw new Error('Selecione os leads aprovados que entrarão na campanha.');
         if(!confirm(`Ativar a remessa com ${leadIds.length} contato(s) selecionado(s)?\n${campaignConfirmation(campaign)}`))return;
@@ -768,7 +788,7 @@
         $('#pendingCampaignMessage').textContent=review.preview.message;$('#pendingCampaignNotice').textContent='Confira a mensagem e clique em Salvar revisão sem enviar. Depois você poderá retomar a fila revisada.';$('#campaignPendingReview').classList.remove('hidden');$('#campaignPendingReview').scrollIntoView?.({behavior:'smooth',block:'start'});
       }else if(action==='pause'||action==='resume'){
         if(action==='resume'&&campaignModelChanged(campaign))throw new Error('A fila guarda uma versão anterior do modelo. Use Revisar pendentes com a configuração acima antes de retomar.');
-        if(!confirm(action==='pause'?'Pausar os próximos envios desta campanha? Uma mensagem já em processamento pode concluir.':'Retomar somente os envios pendentes? Mensagens já confirmadas não serão reenviadas.\n'+campaignConfirmation(campaign)))return;
+        if(!confirm(action==='pause'?'Pausar os próximos envios desta campanha? Uma mensagem já em processamento pode concluir.':(campaign.sourceCampaignId?'Iniciar o reenvio REAL aos destinatários conferidos? Os dias e horários salvos serão respeitados.\n':'Retomar somente os envios pendentes? Mensagens já confirmadas não serão reenviadas.\n')+campaignConfirmation(campaign)))return;
         button.disabled=true;await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/${action}`,{method:'POST',body:JSON.stringify({expectedConfigurationVersion})});await load(action==='pause'?'Campanha pausada.':'Fila revisada retomada sem recriar envios.');
       }
     }catch(e){if(action==='activate')reviewConflict(e);notice(e.message,'error');}finally{button.disabled=false;}
@@ -783,6 +803,58 @@
       if(generation!==pendingCampaignGeneration||!expansionAllowed())return;
       clearPendingCampaignReview();await load('Mensagens pendentes revisadas. A remessa continua pausada. Confira o texto salvo antes de retomar a fila.');
     }catch(e){if(generation===pendingCampaignGeneration)$('#pendingCampaignNotice').textContent=e.message;}finally{pendingCampaignSaving=false;$('#confirmPendingCampaign').disabled=false;}
+  };
+  function campaignScheduleDescription(schedule){const days=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];return schedule?.enabled?`${(schedule.weekdays||[]).map(day=>days[day]).join(', ')}: ${schedule.start}–${schedule.end} (${schedule.timeZone||'America/Sao_Paulo'})`:'sem restrição de dias ou horário';}
+  function invalidateResendReview(){resendGeneration++;resendReview=null;$('#resendPreview').classList.add('hidden');$('#resendMessages').innerHTML='';$('#resendNotice').textContent='';}
+  function clearResend(){invalidateResendReview();resendSession=null;$('#campaignResend').classList.add('hidden');$('#resendRecipients').innerHTML='';$('#resendContext').textContent='';$('#resendSender').value='';$('#resendModel').replaceChildren();$('#resendLines').replaceChildren();$('#resendSchedule').textContent='';}
+  async function openResend(campaign,button){
+    clearResend();clearPendingCampaignReview();const generation=resendGeneration;button.disabled=true;
+    const result=await api(`/api/campaigns/${encodeURIComponent(campaign.id)}/resend/recipients`);
+    if(generation!==resendGeneration||!expansionAllowed()||!canManage())return;
+    resendSession={campaign:structuredClone(campaign),result};
+    $('#resendContext').textContent=`Campanha original: ${campaign.name}. ${result.recipients.length} envio(s) processado(s); ${result.pendingExcluded} contato(s) ainda pendente(s) excluído(s) deste reenvio.`;
+    $('#resendModel').replaceChildren(new Option('Escolha um modelo salvo',''),...models.map(model=>new Option(`${model.name} — ${model.type==='infraction'?'Multa':'Processo'} · v${model.version}`,model.id)));
+    $('#resendModel').value=models.some(model=>model.id===campaign.modelId)?campaign.modelId:'';$('#resendSender').value=campaign.senderName||'';
+    const lines=(state?.instances||[]).filter(line=>!line.deletedAt&&(line.role||'dispatch')==='dispatch'&&line.enabled!==false&&line.operationalMode!=='paused');
+    lines.sort((a,b)=>(a.id===campaign.primaryInstanceId?-1:b.id===campaign.primaryInstanceId?1:0));
+    $('#resendLines').replaceChildren(...lines.map(line=>{const option=new Option(line.label||line.name,line.id);option.selected=(campaign.instanceIds||[]).includes(line.id);return option;}));
+    $('#resendRouting').value=campaign.routingMode||'primary';$('#resendMinimum').value=Number(campaign.minDelayMs)/1000;$('#resendMaximum').value=Number(campaign.maxDelayMs)/1000;
+    $('#resendKeepSchedule').checked=campaign.deliverySchedule?.enabled===true;$('#resendKeepSchedule').disabled=!campaign.deliverySchedule?.enabled;
+    $('#resendSchedule').textContent='Janela original: '+campaignScheduleDescription(campaign.deliverySchedule)+'. Desmarcar permite envio em qualquer dia e horário, após iniciar o reenvio.';
+    $('#resendRecipients').innerHTML=result.recipients.length?result.recipients.map(item=>`<label class="spacer"><input type="checkbox" data-resend-job="${esc(item.jobId)}" ${item.eligible&&item.status==='sent'?'checked':''} ${item.eligible?'':'disabled'}> ${esc(item.name)} · ${esc(item.phone)} · ${item.status==='sent'?'Enviada':'Falhou'} ${esc(item.reason||'')}</label>`).join(''):'Nenhuma mensagem enviada ou com falha nesta campanha.';
+    $('#previewResend').disabled=!result.recipients.some(item=>item.eligible);$('#campaignResend').classList.remove('hidden');$('#campaignResend').scrollIntoView?.({behavior:'smooth',block:'start'});
+  }
+  function resendInput(){
+    if(!resendSession)throw new Error('Escolha a campanha original novamente.');
+    const campaign=resendSession.campaign,model=models.find(item=>item.id===$('#resendModel').value);if(!model)throw new Error('Escolha um modelo salvo atual.');
+    const minimum=Number($('#resendMinimum').value),maximum=Number($('#resendMaximum').value);if(!Number.isInteger(minimum)||!Number.isInteger(maximum)||minimum<1||maximum<minimum||maximum>86400)throw new Error('Confira o intervalo mínimo e máximo, entre 1 e 86400 segundos.');
+    const instanceIds=[...$('#resendLines').selectedOptions].map(option=>option.value);if(!instanceIds.length)throw new Error('Selecione as linhas de envio.');
+    const senderName=$('#resendSender').value.trim();if(!senderName)throw new Error('Informe o nome do atendente.');
+    const sourceJobIds=[...$('#resendRecipients').querySelectorAll('input[data-resend-job]:checked')].map(input=>input.dataset.resendJob);if(!sourceJobIds.length)throw new Error('Marque os destinatários que receberão novamente.');
+    return {name:('Reenvio — '+campaign.name).slice(0,120),sourceJobIds,expectedConfigurationVersion:resendSession.result.configurationVersion,modelId:model.id,modelVersion:model.version,senderName,instanceIds,primaryInstanceId:instanceIds[0],fallbackInstanceIds:instanceIds.slice(1),routingMode:$('#resendRouting').value,failoverMode:campaign.failoverMode||'manual',minDelayMs:minimum*1000,maxDelayMs:maximum*1000,deliverySchedule:$('#resendKeepSchedule').checked?campaign.deliverySchedule:{enabled:false}};
+  }
+  $('#campaignResend').onchange=()=>{if(!resendSaving)invalidateResendReview();};
+  $('#campaignResend').oninput=()=>{if(!resendSaving)invalidateResendReview();};
+  $('#cancelResend').onclick=()=>{if(!resendSaving)clearResend();};
+  $('#previewResend').onclick=async()=>{
+    if(resendSaving||!resendSession||!expansionAllowed()||!canManage())return;
+    invalidateResendReview();const generation=resendGeneration,button=$('#previewResend');
+    try{const input=resendInput(),campaignId=resendSession.campaign.id;button.disabled=true;const review=await api(`/api/campaigns/${encodeURIComponent(campaignId)}/resend/preview`,{method:'POST',body:JSON.stringify(input)});
+      if(generation!==resendGeneration||!expansionAllowed())return;
+      resendReview={input,campaignId,...review};$('#resendMessages').innerHTML=review.recipients.map(item=>`<details open><summary>${esc(item.name)} · ${esc(item.phone)}</summary><div class="preview">${esc(item.message)}</div></details>`).join('');$('#resendPreview').classList.remove('hidden');
+      $('#resendNotice').textContent=`${review.count} destinatário(s). Modelo ${review.next.modelName} v${review.next.modelVersion}; ${review.next.instanceIds.length} linha(s); ${review.next.minDelayMs/1000}–${review.next.maxDelayMs/1000} segundos; ${campaignScheduleDescription(review.next.deliverySchedule)}. Criar deixa o reenvio pausado. Depois clique em Iniciar reenvio para enviar aos contatos reais.`;
+    }catch(e){if(generation===resendGeneration)$('#resendNotice').textContent=e.message;}finally{button.disabled=!resendSession;}
+  };
+  $('#confirmResend').onclick=async()=>{
+    if(resendSaving||!resendReview||!expansionAllowed()||!canManage())return;
+    const review=resendReview,generation=resendGeneration;
+    try{if(JSON.stringify(resendInput())!==JSON.stringify(review.input))throw new Error('A seleção mudou. Confira o reenvio novamente.');if(Date.parse(review.expiresAt)<=Date.now())throw new Error('A prévia expirou. Confira o reenvio novamente.');
+      if(!confirm(`Criar um reenvio separado para ${review.count} destinatário(s) conferido(s)? A campanha original e o histórico serão preservados. O reenvio ficará pausado.\nHorário: ${campaignScheduleDescription(review.next.deliverySchedule)}.`))return;
+      resendSaving=true;$('#confirmResend').disabled=true;
+      await api(`/api/campaigns/${encodeURIComponent(review.campaignId)}/resend`,{method:'POST',body:JSON.stringify({...review.input,reviewToken:review.reviewToken,confirmed:true})});
+      if(generation!==resendGeneration||!expansionAllowed())return;
+      clearResend();await load('Reenvio criado e pausado. Na campanha Reenvio, clique em Iniciar reenvio quando quiser enviar aos destinatários conferidos. A campanha original foi preservada.');
+    }catch(e){if(generation===resendGeneration)$('#resendNotice').textContent=e.message;}finally{resendSaving=false;$('#confirmResend').disabled=false;}
   };
   function attendanceNotice(message,error=false){$('#attendanceNotice').textContent=message;$('#attendanceNotice').style.color=error?'var(--bad)':'var(--muted)';}
   function lineDisplay(name){const line=(attendanceSettings.instances||state?.instances||[]).find(item=>item.name===name);return line?`${line.label||line.name}${line.phoneNumber?' · +'+String(line.phoneNumber).replace(/^\+/,''):''}`:name;}
