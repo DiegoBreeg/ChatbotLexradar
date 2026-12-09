@@ -80,7 +80,41 @@ test('pending review requires a separate confirmation and never activates or res
   assert.equal(JSON.parse(ui.requests[0].body).name,'Remessa anterior');
   await ui.run(`$('#confirmPendingCampaign').onclick()`);
   assert.equal(ui.requests.length,2);assert.equal(ui.requests[1].path,'/api/campaigns/campaign/pending');const input=JSON.parse(ui.requests[1].body);
-  assert.equal(input.confirmed,true);assert.equal(input.reviewToken,'synthetic-review-token');assert.equal(input.expectedConfigurationVersion,1);assert.deepEqual(input.instanceIds,['a','b','c']);assert.equal(ui.run('pendingCampaignReview'),null);
+  assert.equal(input.confirmed,true);assert.equal(input.reviewToken,'synthetic-review-token');assert.equal(input.expectedConfigurationVersion,1);assert.deepEqual(input.instanceIds,['a']);assert.equal(ui.run('pendingCampaignReview'),null);
+});
+
+test('pending review uses the campaign configuration even when Prepare remittance is blank or contains unrelated edits',async()=>{
+  const ui=panel(async()=>pendingCampaignPlan());prepareCampaignForm(ui);
+  ui.run(`state.campaigns[0].senderName='Atendente salvo';state.campaigns[0].deliverySchedule={enabled:true,weekdays:[1,2,3,4,5],start:'09:00',end:'18:00',timeZone:'America/Sao_Paulo'};$('#senderName').value='';$('#campaignModel').value='';$('#minDelay').value='';$('#primaryInstance').value='';`);
+  await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'review-pending',id:'campaign'}})}})`);
+  assert.equal(ui.requests.length,1);const input=JSON.parse(ui.requests[0].body);
+  assert.equal(input.senderName,'Atendente salvo');assert.equal(input.modelId,'m1');assert.equal(input.modelVersion,3);assert.deepEqual(input.instanceIds,['a']);assert.equal(input.minDelayMs,30000);assert.equal(input.deliverySchedule.start,'09:00');
+  assert.equal(ui.elements.get('campaignPendingReview').classList.contains('hidden'),false);
+});
+
+test('history cleanup needs a preview and click confirmation but no typed phrase',async()=>{
+  const ui=panel(async path=>path.endsWith('/preview')?{scope:'panel_only',planId:'cleanup',enabled:true,canConfirm:true,expiresAt:new Date(Date.now()+300000).toISOString(),confirmationText:'APAGAR HISTÓRICO DO PAINEL',counts:{messages:12,media:2,conversations:3}}:{deleted:{messages:12},cleanup:{pending:0}});
+  ui.run(`$('#retentionFrom').value='2026-11-01';$('#retentionTo').value='2026-11-04';refreshAfterRetention=async()=>{};`);
+  await ui.run(`$('#previewRetention').onclick()`);
+  assert.equal(ui.elements.get('retentionConfirmation').value,'');assert.equal(ui.elements.get('confirmRetention').disabled,false);
+  ui.run('confirm=()=>false;');await ui.run(`$('#confirmRetention').onclick()`);assert.equal(ui.requests.length,1);
+  ui.run('confirm=()=>true;');await ui.run(`$('#confirmRetention').onclick()`);
+  assert.equal(ui.requests.length,2);assert.equal(JSON.parse(ui.requests[1].body).confirmation,'APAGAR HISTÓRICO DO PAINEL');assert.equal(ui.run('retentionPlan'),null);
+});
+
+test('contact deletion previews selected ids and requires explicit confirmation; file deletion requires one specific file',async()=>{
+  const ui=panel(async path=>path.endsWith('/preview')?{planId:'delete',contacts:2,pendingToCancel:1,sourceFile:'Arquivo.pdf'}:{deleted:2,pendingCancelled:1});
+  ui.run(`reviewFacets={sources:[],codes:[]};reviewImportStamp='review:synthetic';selectedLeadIds.add('l1');selectedLeadIds.add('l2');load=async()=>{};`);
+  await ui.run(`$('#deleteFileLeads').onclick()`);assert.equal(ui.requests.length,0);assert.match(ui.elements.get('notice').textContent,/arquivo específico/);
+  ui.run('confirm=()=>false;');await ui.run(`$('#deleteSelectedLeads').onclick()`);assert.equal(ui.requests.length,1);assert.deepEqual(JSON.parse(ui.requests[0].body).ids,['l1','l2']);
+  ui.run('confirm=()=>true;');await ui.run(`$('#deleteSelectedLeads').onclick()`);assert.equal(ui.requests.length,3);assert.equal(ui.requests[2].path,'/api/leads/deletion');assert.equal(ui.run('selectedLeadIds.size'),0);
+});
+
+test('a changed contact selection invalidates an outstanding deletion preview',async()=>{
+  let finish;const ui=panel(()=>new Promise(resolve=>{finish=resolve;}));
+  ui.run(`reviewFacets={sources:[],codes:[]};reviewImportStamp='review:synthetic';selectedLeadIds.add('l1');`);
+  const pending=ui.run(`$('#deleteSelectedLeads').onclick()`);ui.run(`selectedLeadIds.add('l2');`);finish({planId:'late',contacts:1,pendingToCancel:0});await pending;
+  assert.equal(ui.requests.length,1);assert.match(ui.elements.get('notice').textContent,/seleção ou o filtro mudou/);
 });
 
 test('starting another pending review immediately invalidates the old save action',async()=>{

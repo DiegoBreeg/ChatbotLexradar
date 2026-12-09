@@ -3,7 +3,7 @@ import { bearer, readBody, sendJson, serveIndex, tokenMatches } from './http.js'
 import { createActivationLimiter } from './activation-rate-limit.js';
 import { assertPanelOrigin, assertPanelSessionRequest, panelSessionToken, setPanelSessionCookie, clearPanelSessionCookie } from './services/panel-session.js';
 
-export function createHandler({ service, config, activation, attendance, team, mediaStore, expansion, temperatureService, retention, review, testSend, activationLimiter = createActivationLimiter() }) {
+export function createHandler({ service, config, activation, attendance, team, mediaStore, expansion, temperatureService, retention, review, leadDeletion, testSend, activationLimiter = createActivationLimiter() }) {
   const authorized = (req, role) => {
     const token = bearer(req);
     // The TLS gateway overwrites this header; shared operator credentials never
@@ -206,7 +206,7 @@ export function createHandler({ service, config, activation, attendance, team, m
         }
         return sendJson(res, 404, { error: 'Rota nao encontrada.' });
       }
-      if (url.pathname.startsWith('/api/campaigns') && !rootAuthorized && principal?.role !== 'admin') return sendJson(res, principal ? 403 : 401, { error: principal ? 'Apenas administradores podem gerenciar remessas.' : 'Nao autorizado.' });
+      if ((url.pathname.startsWith('/api/campaigns') || url.pathname.startsWith('/api/leads/deletion')) && !rootAuthorized && principal?.role !== 'admin') return sendJson(res, principal ? 403 : 401, { error: principal ? 'Apenas administradores podem gerenciar remessas e excluir contatos.' : 'Nao autorizado.' });
       if (!rootAuthorized && principal?.role !== 'admin' && !admin(req, res)) return;
       if (testSend && url.pathname.startsWith('/api/test-messages')) {
         if (req.method === 'GET' && url.pathname === '/api/test-messages/contacts') return sendJson(res, 200, testSend.contacts({ search: url.searchParams.get('search') || '', type: url.searchParams.get('type') || '' }));
@@ -227,6 +227,8 @@ export function createHandler({ service, config, activation, attendance, team, m
       if (req.method === 'PUT' && modelMatch) { const { json } = await readBody(req); return sendJson(res, 200, service.saveModel(json, modelMatch[1])); }
       if (req.method === 'DELETE' && modelMatch) return sendJson(res, 200, service.deleteModel(modelMatch[1]));
       if (req.method === 'GET' && url.pathname === '/api/leads') return sendJson(res, 200, service.listLeads());
+      if (leadDeletion && req.method === 'POST' && url.pathname === '/api/leads/deletion/preview') { const { json } = await readBody(req, 5 * 1024 * 1024); return sendJson(res, 200, leadDeletion.preview(json, { actorId: principal?.id || 'root' })); }
+      if (leadDeletion && req.method === 'POST' && url.pathname === '/api/leads/deletion') { const { json } = await readBody(req); return sendJson(res, 200, leadDeletion.confirm(json, { actorId: principal?.id || 'root' })); }
       if (req.method === 'POST' && url.pathname === '/api/messages/preview') {
         const { json } = await readBody(req);
         return sendJson(res, 200, json.modelId ? service.previewMessage(json.leadId, json.senderName, json.continuationTemplate, json.modelId, json.modelVersion) : service.previewMessage(json.leadId, json.senderName, json.continuationTemplate));

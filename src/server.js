@@ -4,6 +4,7 @@ import { createHandler } from './app.js';
 import { createStateStore } from './infra/state-store.js';
 import { EvolutionClient } from './integrations/evolution-client.js';
 import { BotService } from './services/bot-service.js';
+import { LeadDeletionService } from './services/lead-deletion-service.js';
 import { ActivationService } from './activation/service.js';
 import { AttendanceService } from './services/attendance-service.js';
 import { TeamAccessService } from './services/team-access-service.js';
@@ -33,9 +34,10 @@ const expansion = new ExpansionService({ store });
 // This opt-in stays off until the owner confirms the scope of history cleanup.
 const retention = new RetentionService({ store, mediaStore, enabled: process.env.PANEL_RETENTION_ENABLED === 'true' });
 const review = new ReviewService({ store });
+const leadDeletion = new LeadDeletionService({ store, review });
 const testSend = new TestSendService({ store, evolution, botService: service });
 const activation = config.activationEnabled ? new ActivationService({ dataDir: config.dataDir }).load() : undefined;
-const server = http.createServer(createHandler({ service, config, activation, attendance, team, mediaStore, expansion, temperatureService, retention, review, testSend }));
+const server = http.createServer(createHandler({ service, config, activation, attendance, team, mediaStore, expansion, temperatureService, retention, review, leadDeletion, testSend }));
 server.requestTimeout = 30_000;
 server.headersTimeout = 15_000;
 const timer = setInterval(() => service.tick().catch(error => {

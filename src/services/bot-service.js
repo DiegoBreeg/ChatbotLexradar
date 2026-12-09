@@ -4,6 +4,7 @@ import { buildProfileTemplate, renderTemplate, validateTemplate, TEMPLATE_VARIAB
 import { isOptOutMessage, normalizeInboundEvent } from '../domain/inbound.js';
 import { isWithinDeliverySchedule, normalizeDeliverySchedule } from '../domain/schedule.js';
 import { formatInfractionCode, expandInfractionDescription, infractionDescriptionReference, descriptionNeedsReview } from '../domain/infraction-description.js';
+import { deletedLeadSourceKey } from './lead-deletion-service.js';
 
 const nowIso = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
@@ -180,12 +181,14 @@ export class BotService {
     let inserted = 0; let updated = 0; let ignored = 0;
     this.store.update((state) => {
       const bySource = new Map(state.leads.map(lead => [lead.sourceKey, lead]));
+      const deletedSources = new Set((state.leadDeletionTombstones || []).map(item => item.id));
       const suppressedPhones = new Set(state.suppressedPhones);
       for (const item of items) {
         if (item?.schemaVersion !== 1 || item?.dataMode !== 'live' || !clean(item.sourceId, 200)) { ignored += 1; continue; }
         const phones = uniquePhones(item.phones || []);
         if (!phones.length) { ignored += 1; continue; }
         const sourceKey = `lexradar:${clean(item.sourceId, 200)}`;
+        if (deletedSources.has(deletedLeadSourceKey(sourceKey))) { ignored += 1; continue; }
         const existing = bySource.get(sourceKey);
         const common = {
           sourceKey, sourceId: clean(item.sourceId, 200), sourceBatchId: clean(item.sourceBatchId, 200),
