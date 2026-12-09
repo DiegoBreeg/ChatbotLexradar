@@ -61,6 +61,25 @@ test('a single selected line cannot silently create a remittance described as ro
   assert.equal(ui.requests.length,0);assert.match(ui.elements.get('notice').textContent,/rodízio precisa de pelo menos duas linhas/);
 });
 
+test('line checkboxes let a user leave automatic all-lines mode in one click and keep the choice after refresh',()=>{
+  const ui=panel();prepareCampaignForm(ui);ui.run('renderInstances()');
+  assert.equal(ui.elements.get('selectCampaignLines').disabled,false);
+  assert.match(ui.elements.get('campaignLineChoices').innerHTML,/data-campaign-line="b" checked/);
+  ui.run(`$('#campaignLineChoices').onchange({target:{closest:()=>({dataset:{campaignLine:'b'},checked:false})}});`);
+  assert.equal(ui.elements.get('campaignAllLines').checked,false);assert.deepEqual(Array.from(ui.run('campaignRouteIds()')),['a','c']);
+  ui.run('renderInstances()');assert.deepEqual(Array.from(ui.run('campaignRouteIds()')),['a','c']);
+  assert.doesNotMatch(ui.elements.get('campaignLineChoices').innerHTML,/data-campaign-line="b" checked/);
+  ui.run(`$('#campaignLineChoices').onchange({target:{closest:()=>({dataset:{campaignLine:'b'},checked:true})}});`);
+  assert.deepEqual(Array.from(ui.run('campaignRouteIds()')),['a','b','c']);
+});
+
+test('select all restores automatic routing and line selection never mutates an existing campaign',()=>{
+  const ui=panel();prepareCampaignForm(ui);ui.run('renderInstances()');const before=ui.run('JSON.stringify(state.campaigns)');
+  ui.run(`$('#campaignLineChoices').onchange({target:{closest:()=>({dataset:{campaignLine:'c'},checked:false})}});$('#selectCampaignLines').onclick();`);
+  assert.equal(ui.elements.get('campaignAllLines').checked,true);assert.deepEqual(Array.from(ui.run('campaignRouteIds()')),['a','b','c']);
+  assert.equal(ui.run('JSON.stringify(state.campaigns)'),before);assert.equal(ui.requests.length,0);
+});
+
 test('remittance list exposes the saved model, text, actual lines and interval',()=>{
   const ui=panel();prepareCampaignForm(ui);ui.run('renderCampaigns()');
   const content=ui.elements.get('campaigns').innerHTML;
