@@ -255,6 +255,9 @@ export function createHandler({ service, config, activation, attendance, team, m
       if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 201, service.createCampaignResend(decodeURIComponent(match[1]), json)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)$/);
       if (req.method === 'PUT' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.updateCampaignDraft(decodeURIComponent(match[1]), json)); }
+      if (req.method === 'DELETE' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.deleteCampaign(decodeURIComponent(match[1]), json, principal?.id || 'root')); }
+      match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/deletion\/preview$/);
+      if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.previewCampaignDeletion(decodeURIComponent(match[1]), json, principal?.id || 'root')); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/pending\/preview$/);
       if (req.method === 'POST' && match) { const { json } = await readBody(req); return sendJson(res, 200, service.previewPendingCampaign(decodeURIComponent(match[1]), json)); }
       match = url.pathname.match(/^\/api\/campaigns\/([^/]+)\/pending$/);

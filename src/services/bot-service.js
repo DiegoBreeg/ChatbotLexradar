@@ -705,10 +705,49 @@ export class BotService {
     return { ok: true, campaign: { ...campaign }, created: jobs.length, alreadyCreated: false };
   }
 
+  prepareCampaignDeletion(campaignId, input = {}, actorId = 'root') {
+    const campaign = this.store.state.campaigns.find(item => item.id === campaignId);
+    if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (campaign.deletedAt || !['draft', 'paused', 'completed'].includes(campaign.status)) throw Object.assign(new Error('Pause a campanha antes de excluir. Uma campanha excluida nao pode ser alterada.'), { status: 409 });
+    if (input.expectedConfigurationVersion !== (campaign.configurationVersion || 1)) throw Object.assign(new Error('A campanha mudou. Atualize a pagina antes de excluir.'), { status: 409 });
+    const jobs = this.store.state.jobs.filter(job => job.campaignId === campaignId);
+    if (jobs.some(job => ['sending', 'unknown'].includes(job.status))) throw Object.assign(new Error('Ha um envio em andamento ou sem confirmacao. Confira o resultado antes de excluir a campanha.'), { status: 409 });
+    const pending = jobs.filter(job => job.status === 'queued').length;
+    const fingerprint = crypto.createHash('sha256').update(JSON.stringify({ purpose: 'campaign-deletion', actorId, campaign, jobs })).digest('hex');
+    return { campaign, fingerprint, summary: { campaignId, name: campaign.name, configurationVersion: campaign.configurationVersion || 1, pendingToCancel: pending, historicalPreserved: jobs.length - pending, contactsPreserved: true, modelsPreserved: true } };
+  }
+
+  previewCampaignDeletion(campaignId, input = {}, actorId = 'root') {
+    const plan = this.prepareCampaignDeletion(campaignId, input, actorId);
+    const expiresAt = this.clock().getTime() + 300000;
+    return { ...plan.summary, expiresAt: new Date(expiresAt).toISOString(), reviewToken: this.pendingCampaignReviewToken(plan.fingerprint, expiresAt) };
+  }
+
+  deleteCampaign(campaignId, input = {}, actorId = 'root') {
+    const conflict = message => Object.assign(new Error(message), { status: 409 });
+    if (input.confirmed !== true) throw conflict('Confira as quantidades e confirme a exclusao da campanha.');
+    const existing = this.store.state.campaigns.find(item => item.id === campaignId);
+    if (!existing) throw new Error('Campanha nao encontrada.');
+    if (existing.deletedAt) return { ok: true, alreadyDeleted: true, campaignId, ...existing.deletionSummary };
+    const token = String(input.reviewToken || ''), expiry = Number(/^(\d{13})\.[a-f0-9]{64}$/.exec(token)?.[1]);
+    if (!expiry || expiry <= this.clock().getTime()) throw conflict('A previa expirou. Confira a exclusao novamente.');
+    const plan = this.prepareCampaignDeletion(campaignId, input, actorId), expected = this.pendingCampaignReviewToken(plan.fingerprint, expiry);
+    if (token.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(token), Buffer.from(expected))) throw conflict('A campanha ou a fila mudou. Confira a exclusao novamente.');
+    const at = this.clock().toISOString();
+    const summary = { pendingCancelled: plan.summary.pendingToCancel, historicalPreserved: plan.summary.historicalPreserved, contactsPreserved: true, modelsPreserved: true };
+    this.store.update(state => {
+      for (const job of state.jobs) if (job.campaignId === campaignId && job.status === 'queued') Object.assign(job, { status: 'cancelled', cancelledAt: at, error: 'Campanha excluida pelo administrador.' });
+      Object.assign(plan.campaign, { status: 'archived', runtimeStatus: 'archived', deletedAt: at, updatedAt: at, configurationVersion: (plan.campaign.configurationVersion || 1) + 1, deletionSummary: summary });
+      audit(state, 'campaign.deleted', { campaignId, actorId, ...summary });
+    });
+    return { ok: true, alreadyDeleted: false, campaignId, ...summary };
+  }
+
   activateCampaign(campaignId, leadIds, expectedConfigurationVersion = undefined) {
     const state = this.store.state;
     const campaign = state.campaigns.find(item => item.id === campaignId);
     if (!campaign) throw new Error('Campanha nao encontrada.');
+    if (campaign.deletedAt) throw Object.assign(new Error('Campanha excluida. Prepare uma nova campanha para novos envios.'), { status: 409 });
     if (campaign.sourceCampaignId) throw Object.assign(new Error('O reenvio ja tem destinatarios conferidos. Use Iniciar reenvio, sem adicionar outros contatos.'), { status: 409 });
     if (expectedConfigurationVersion !== undefined && expectedConfigurationVersion !== (campaign.configurationVersion || 1)) {
       throw Object.assign(new Error('A configuracao da campanha foi alterada. Atualize a pagina e confira o texto, as linhas e os intervalos antes de ativar.'), { status: 409 });
@@ -806,6 +845,7 @@ export class BotService {
     this.store.update((state) => {
       const campaign = state.campaigns.find((item) => item.id === campaignId);
       if (!campaign) throw new Error('Campanha nao encontrada.');
+      if (campaign.deletedAt) throw Object.assign(new Error('Campanha excluida nao pode ser alterada.'), { status: 409 });
       const primaryInstanceId = input.primaryInstanceId || campaign.primaryInstanceId || campaign.instanceIds[0];
       const fallbackInstanceIds = [...new Set(Array.isArray(input.fallbackInstanceIds) ? input.fallbackInstanceIds : (campaign.fallbackInstanceIds || []))];
       const allIds = [primaryInstanceId, ...fallbackInstanceIds];

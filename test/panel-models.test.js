@@ -86,6 +86,13 @@ test('remittance list exposes the saved model, text, actual lines and interval',
   assert.match(content,/Texto antigo/);assert.match(content,/30–90 segundos/);assert.match(content,/Rodízio: 1 linha/);assert.match(content,/modelo salvo mudou/);assert.match(content,/Revisar pendentes/);
 });
 
+test('campaign exclusion previews counts and requires click confirmation; archived campaigns disappear from operational list',async()=>{
+  const ui=panel(async path=>path.endsWith('/preview')?{name:'Campanha anterior',pendingToCancel:22,historicalPreserved:8,reviewToken:'synthetic-token'}:{ok:true});prepareCampaignForm(ui);
+  ui.run(`confirm=()=>false;`);await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'delete',id:'campaign'}})}})`);assert.equal(ui.requests.length,1);
+  ui.run('confirm=()=>true;');await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'delete',id:'campaign'}})}})`);assert.equal(ui.requests.length,3);assert.equal(ui.requests[2].method,'DELETE');assert.equal(JSON.parse(ui.requests[2].body).confirmed,true);
+  ui.run(`state.campaigns[0].status='archived';state.campaigns[0].deletedAt='2030-11-04T12:00:00Z';renderCampaigns();`);assert.equal(ui.elements.get('campaigns').innerHTML,'Nenhuma campanha criada.');assert.doesNotMatch(ui.elements.get('campaigns').innerHTML,/Remessa anterior/);
+});
+
 test('draft revision confirmation shows the proposed message and preserves the remittance name',async()=>{
   const ui=panel();prepareCampaignForm(ui);ui.run(`confirm=message=>{draftConfirmation=message;return false;};`);
   await ui.run(`$('#campaigns').onclick({target:{closest:()=>({dataset:{campaignAction:'update-draft',id:'campaign'}})}})`);

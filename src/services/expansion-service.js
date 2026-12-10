@@ -81,6 +81,7 @@ function progress(rows) {
 }
 
 function remittanceStatus(campaign, counts) {
+  if (campaign.deletedAt) return 'archived';
   if (!counts.total) return campaign.status === 'paused' ? 'paused' : 'draft';
   if (!counts.pending) return counts.unknown ? 'attention' : 'completed';
   if (campaign.status === 'paused') return 'paused';
@@ -227,6 +228,7 @@ export class ExpansionService {
       if (this.matches(row, filter, { status: false })) matching.set(row.campaignId, (matching.get(row.campaignId) || 0) + 1);
     }
     const items = this.store.state.campaigns.filter(campaign => {
+      if (campaign.deletedAt) return false;
       if (matching.has(campaign.id)) return true;
       if (byCampaign.has(campaign.id) || filter.temperature || filter.type || filter.source) return false;
       const at = instant(campaign.createdAt);
