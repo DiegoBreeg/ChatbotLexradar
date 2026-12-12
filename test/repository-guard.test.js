@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const source = path.resolve('src');
 const repositories = path.join(source, 'repositories');
-const guarded = ['audit'];
+const guarded = ['audit', 'webhookEvents'];
 
 function files(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
