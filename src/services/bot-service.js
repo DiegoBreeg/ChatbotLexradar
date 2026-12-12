@@ -6,6 +6,7 @@ import { isWithinDeliverySchedule, normalizeDeliverySchedule } from '../domain/s
 import { formatInfractionCode, expandInfractionDescription, infractionDescriptionReference, descriptionNeedsReview } from '../domain/infraction-description.js';
 import { deletedLeadSourceKey } from './lead-deletion-service.js';
 import { auditLog } from '../repositories/audit-log.js';
+import { webhookEventLog } from '../repositories/webhook-event-log.js';
 
 const nowIso = () => new Date().toISOString();
 const id = () => crypto.randomUUID();
@@ -995,11 +996,10 @@ export class BotService {
 
   recordWebhook(raw, event) {
     const eventId = crypto.createHash('sha256').update(raw).digest('hex');
-    if (this.store.state.webhookEvents.some((item) => item.id === eventId)) return { duplicate: true };
+    if (webhookEventLog.has(this.store.state, eventId)) return { duplicate: true };
     let optOut = null;
     this.store.update((state) => {
-      state.webhookEvents.unshift({ id: eventId, at: nowIso(), event: clean(event?.event, 100), instance: clean(event?.instance, 100) });
-      state.webhookEvents = state.webhookEvents.slice(0, 5000);
+      webhookEventLog.append(state, { id: eventId, at: nowIso(), event: clean(event?.event, 100), instance: clean(event?.instance, 100) });
       audit(state, 'webhook.received', { eventId, event: clean(event?.event, 100) });
       const eventName = String(event?.event || '').toLowerCase().replaceAll('_', '.');
       if (eventName === 'connection.update') {
